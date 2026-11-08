@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-electron
+coverage
+release
+pnpm-lock.yaml
+docs/
+agents/
+STATUS/
+fixtures/
+AGENTS.md

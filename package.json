@@ -1,0 +1,31 @@
+{
+  "name": "roadmap-mentor",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Local-first roadmap tracker with an AI mentor",
+  "type": "module",
+  "packageManager": "pnpm@11.24.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "verify": "pnpm typecheck && pnpm lint && pnpm test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint . && prettier --check .",
+    "test": "pnpm -r test",
+    "format": "prettier --write .",
+    "dev": "pnpm --filter @rm/app dev",
+    "build": "pnpm -r --if-present run build",
+    "e2e": "pnpm --filter @rm/app e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.3.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^3.0.0"
+  }
+}

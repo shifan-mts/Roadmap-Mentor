@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-electron/
+out/
+coverage/
+.vite/
+*.tsbuildinfo
+*.log
+.DS_Store
+.env
+.env.*
+packages/app/release/
