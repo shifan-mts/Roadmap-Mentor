@@ -22,6 +22,25 @@ You must not import `packages/core`. You use `ReportRepo`, `MentorRepo`, `Settin
 
 `AGENTS.md` → `docs/02_CONTRACTS.md` (sections 1, 5, 6, 7, 8, 9) → `docs/01_FULL_REPORT.md` sections 8, 9, 10.
 
+## Manager note — 2026-11-08 (read before C5)
+
+- **Immediate risk: ~900 lines are uncommitted.** These files are untracked and there are no
+  commits after the foundation:
+  `packages/ai/src/providers/{ollama,gemini,openai,claude,registry}.ts` and
+  `packages/research/src/{adapters/stackexchange,adapters/hackernews,normalize,rank,service}.ts`.
+  `STATUS/ai.md` is stale (still says Sprint 0 only).
+- Before any new coding: run `git status`, run `pnpm --filter @rm/ai typecheck` and
+  `pnpm --filter @rm/research typecheck`, then commit the work now. A
+  `wip(ai): checkpoint providers and research adapters` commit is acceptable if tests are
+  incomplete; record any failing command in `STATUS/ai.md`. Never leave these files untracked.
+- Update `STATUS/ai.md` immediately with what exists, what is tested and what is not.
+- Then finish C1–C4 acceptance tests before starting C5:
+  C1 fake-`fetch` cases for success/401/429/500/timeout/malformed body per provider and
+  request-body assertions; C2 registry combinations; C3 recorded fixtures + HTML stripping +
+  generic adapter interface (Reddit stays deferred); C4 ranking/dedupe/adapter-warning/cache-hit.
+- Do not start C5–C8 until `pnpm --filter @rm/ai test` and
+  `pnpm --filter @rm/research test` pass. Commit after every task.
+
 ## Tool note (Gemini CLI)
 
 The manager confirmed Gemini CLI runs on his machine. Google ended free Gemini CLI access for personal Google logins in June 2026 (API keys and paid plans still work), so quota may be uncertain. Treat yourself as a **light worker**: finish one module per session, commit, update STATUS. If quota ends, stop; another agent can resume from STATUS.
