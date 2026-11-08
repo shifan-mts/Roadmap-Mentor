@@ -18,6 +18,12 @@ Everything else is read-only. Never edit `packages/contracts`. If a contract is 
 
 `AGENTS.md` → `docs/02_CONTRACTS.md` (sections 1 to 5, 6 repos, 8 cache repo, 9) → `docs/01_FULL_REPORT.md` sections 5, 6, 7.
 
+## Manager note — 2026-11-08
+
+- A1–A10 are complete, reviewed and merged into `main` (`b3ed863`), including the `C-<id>` custom-task status/journal fix.
+- Do not start new work or reshape the public API. Wait for a manager change request; if asked to resume, read the latest `STATUS/core.md` first.
+- Commit and update `STATUS/core.md` before stopping. Never leave new files untracked.
+
 ## Public API (what `packages/core/src/index.ts` exports)
 
 ```ts

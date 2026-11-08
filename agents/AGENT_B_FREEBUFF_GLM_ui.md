@@ -17,6 +17,22 @@ Never edit other packages. The UI must not import `core`, `ai`, `research` or `e
 
 `AGENTS.md` → `docs/02_CONTRACTS.md` (all of sections 1 to 10, especially 10) → `docs/01_FULL_REPORT.md` section 11.
 
+## Manager note — 2026-11-08 (read before B8/B9)
+
+- **Immediate risk: uncommitted B8 work.** These files are untracked in `agent/ui`:
+  `packages/ui/src/components/settings/{DataSection,PreferencesSection,ProviderSection}.tsx`,
+  `packages/ui/src/components/ui/select.tsx`, `packages/ui/src/components/ui/toggle.tsx`.
+  Before any new coding: run `git status`, typecheck/lint/tests for `@rm/ui`, then commit
+  them (a `wip(ui): checkpoint settings sections` commit is acceptable if B8 is unfinished;
+  record any failing command in `STATUS/ui.md`). Do not leave them untracked.
+- Finish B8: create `SettingsPage`, wire the three sections, replace the `/settings`
+  `PlaceholderPage` route, add a test proving the key field never displays a stored key and
+  that patch calls match `AppSettings`, then commit `feat(ui): add settings page`.
+- Then do B9 polish (`pnpm verify` green, no `console.log`, no unused exports), update
+  `STATUS/ui.md`, and commit.
+- Do not swap `MockApi` for the real Electron bridge yet; that is S2 integration, after the
+  manager merges the shell branch. Core is already merged on `main`.
+
 ## Important: your tool has limited free sessions
 
 Freebuff reportedly gives only a handful of free sessions per day, one tab at a time, and may silently switch to a weaker model when limits are reached. So:
