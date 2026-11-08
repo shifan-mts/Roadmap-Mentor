@@ -18,5 +18,8 @@
     "@rm/contracts": "workspace:*",
     "@rm/core": "workspace:*",
     "@rm/research": "workspace:*"
+  },
+  "devDependencies": {
+    "electron": "^45.2.3"
   }
 }
