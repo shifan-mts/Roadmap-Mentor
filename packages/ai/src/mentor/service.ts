@@ -1,6 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type {
+  AppSettings,
   Clock,
+  DailyReport,
   MentorFeedback,
+  MentorModelOutput,
   MentorPreview,
   MentorRunInput,
   MentorService,
@@ -12,9 +16,11 @@ import type {
   SettingsRepo,
   Source,
 } from '@rm/contracts';
-import { mentorModelOutputSchema } from '@rm/contracts';
+import type { BuiltContext } from '../context/build';
 import { buildMentorContext } from '../context/build';
 import { PROMPT_VERSION } from '../prompts/version';
+import { fallbackModelOutput } from './fallback';
+import { normalizeAdvice, parseMentorModelOutput, trimMemoryUpdate } from './validate';
 
 export interface MentorServiceDeps {
   registry: ProviderRegistry;
@@ -25,71 +31,74 @@ export interface MentorServiceDeps {
   clock: Clock;
 }
 
-interface ModelOutputParsed {
-  summary: string;
-  wins?: string[];
-  gaps?: string[];
-  advice?: Array<{ text: string; basis: 'source' | 'interpretation'; sourceIds?: string[] }>;
-  tomorrow?: {
-    focus?: string;
-    adjustments?: Array<{
-      text: string;
-      kind: 'add_task' | 'reduce_scope' | 'move_task' | 'focus';
-    }>;
+function notFound(input: MentorRunInput): Result<never> {
+  return {
+    ok: false,
+    error: {
+      code: 'NOT_FOUND',
+      message: `No report found for ${input.roadmapId} on ${input.date}`,
+    },
   };
-  memoryUpdate?: string;
+}
+
+function promptText(context: BuiltContext): string {
+  return context.messages
+    .map((message) => `${message.role.toUpperCase()}:\n${message.content}`)
+    .join('\n\n');
 }
 
 export class StandardMentorService implements MentorService {
   constructor(private deps: MentorServiceDeps) {}
 
-  async preview(input: MentorRunInput): Promise<Result<MentorPreview>> {
-    const report = this.deps.reportRepo.get(input.roadmapId, input.date);
-    if (!report) {
-      return {
-        ok: false,
-        error: {
-          code: 'NOT_FOUND',
-          message: `No report found for ${input.roadmapId} on ${input.date}`,
-        },
-      };
-    }
+  private async gatherSources(
+    report: DailyReport,
+    input: MentorRunInput,
+    settings: AppSettings,
+  ): Promise<Source[]> {
+    if (!settings.research.enabled || input.withResearch === false) return [];
 
-    const settings = this.deps.settingsRepo.get();
-    const providerId = input.providerId || settings.provider;
+    const missed = report.missed.map((task) => task.title);
+    const keywords = missed.length > 0 ? missed : report.done.map((task) => task.title);
 
-    let sources: Source[] = [];
-    if (settings.research.enabled && input.withResearch !== false) {
-      const researchRes = await this.deps.researchService.gather({
+    try {
+      const result = await this.deps.researchService.gather({
         topic: input.roadmapId,
-        keywords: report.done.map((d) => d.title),
+        keywords,
         struggle: report.userNote,
       });
-      sources = researchRes.sources;
+      return result.sources;
+    } catch {
+      return [];
     }
+  }
 
+  private buildContext(
+    input: MentorRunInput,
+    report: DailyReport,
+    sources: Source[],
+  ): BuiltContext {
     const memory = this.deps.mentorRepo.latestMemory(input.roadmapId);
-    const historyReports = this.deps.reportRepo.recent(input.roadmapId, 3, input.date);
-    const history = historyReports.map((r) => ({
-      report: r,
-      feedback: this.deps.mentorRepo.getForDate(input.roadmapId, r.date),
+    const history = this.deps.reportRepo.recent(input.roadmapId, 3, input.date).map((item) => ({
+      report: item,
+      feedback: this.deps.mentorRepo.getForDate(input.roadmapId, item.date),
     }));
 
-    const context = buildMentorContext({
-      memory,
-      history,
-      todayReport: report,
-      sources,
-    });
+    return buildMentorContext({ memory, history, todayReport: report, sources });
+  }
 
-    const promptText = context.messages
-      .map((m) => `${m.role.toUpperCase()}:\n${m.content}`)
-      .join('\n\n');
+  async preview(input: MentorRunInput): Promise<Result<MentorPreview>> {
+    const report = this.deps.reportRepo.get(input.roadmapId, input.date);
+    if (!report) return notFound(input);
+
+    const settings = this.deps.settingsRepo.get();
+    const providerId = input.providerId ?? settings.provider;
+    const sources = await this.gatherSources(report, input, settings);
+    const context = this.buildContext(input, report, sources);
 
     return {
       ok: true,
       data: {
-        promptText,
+        promptText: promptText(context),
         approxTokens: context.approxTokens,
         sources: context.sources,
         providerId,
@@ -99,188 +108,97 @@ export class StandardMentorService implements MentorService {
 
   async run(input: MentorRunInput): Promise<Result<MentorFeedback>> {
     const report = this.deps.reportRepo.get(input.roadmapId, input.date);
-    if (!report) {
-      return {
-        ok: false,
-        error: {
-          code: 'NOT_FOUND',
-          message: `No report found for ${input.roadmapId} on ${input.date}`,
-        },
-      };
-    }
+    if (!report) return notFound(input);
 
     const settings = this.deps.settingsRepo.get();
-    const providerId = input.providerId || settings.provider;
+    const providerId = input.providerId ?? settings.provider;
     const provider = this.deps.registry.get(providerId);
+    const sources = await this.gatherSources(report, input, settings);
+    const context = this.buildContext(input, report, sources);
+    const includedSources = context.sources;
 
-    let sources: Source[] = [];
-    try {
-      if (settings.research.enabled && input.withResearch !== false) {
-        const researchRes = await this.deps.researchService.gather({
-          topic: input.roadmapId,
-          keywords: report.done.map((d) => d.title),
-          struggle: report.userNote,
-        });
-        sources = researchRes.sources;
-      }
-    } catch {
-      sources = [];
-    }
-
-    const memory = this.deps.mentorRepo.latestMemory(input.roadmapId);
-    const historyReports = this.deps.reportRepo.recent(input.roadmapId, 3, input.date);
-    const history = historyReports.map((r) => ({
-      report: r,
-      feedback: this.deps.mentorRepo.getForDate(input.roadmapId, r.date),
-    }));
-
-    const context = buildMentorContext({
-      memory,
-      history,
-      todayReport: report,
-      sources,
-    });
-
-    const modelName = settings.models[providerId] || providerId;
-
-    const completionRes = await provider.complete({
+    const completion = await provider.complete({
       messages: context.messages,
       json: true,
       temperature: 0.2,
     });
+    if (!completion.ok) return { ok: false, error: completion.error };
 
-    if (!completionRes.ok) {
-      return {
-        ok: false,
-        error: completionRes.error,
-      };
-    }
+    let rawText = completion.data.text;
+    let model = completion.data.model;
+    let parsed = parseMentorModelOutput(rawText);
 
-    let rawText = completionRes.data.text;
-    let parsedData: ModelOutputParsed | null = null;
-    let degraded: 'plain_text' | 'no_sources' | undefined = undefined;
-
-    if (sources.length === 0) {
-      degraded = 'no_sources';
-    }
-
-    try {
-      const json: unknown = JSON.parse(rawText);
-      const valRes = mentorModelOutputSchema.safeParse(json);
-      if (valRes.success) {
-        parsedData = valRes.data as ModelOutputParsed;
-      } else {
-        const repairMessages = [
+    if (!parsed.output) {
+      const repair = await provider.complete({
+        messages: [
           ...context.messages,
-          { role: 'assistant' as const, content: rawText },
+          { role: 'assistant', content: rawText },
           {
-            role: 'user' as const,
-            content: `Your previous JSON output failed validation: ${valRes.error.message}. Please fix the JSON to strictly match the required schema.`,
+            role: 'user',
+            content: `Your previous JSON failed validation: ${parsed.error ?? 'invalid JSON'}. Return only corrected JSON matching the schema.`,
           },
-        ];
+        ],
+        json: true,
+        temperature: 0.1,
+      });
 
-        const repairRes = await provider.complete({
-          messages: repairMessages,
-          json: true,
-          temperature: 0.1,
-        });
-
-        if (repairRes.ok) {
-          rawText = repairRes.data.text;
-          const repairJson: unknown = JSON.parse(rawText);
-          const repairVal = mentorModelOutputSchema.safeParse(repairJson);
-          if (repairVal.success) {
-            parsedData = repairVal.data as ModelOutputParsed;
-          }
-        }
+      if (repair.ok) {
+        rawText = repair.data.text;
+        model = repair.data.model;
+        parsed = parseMentorModelOutput(rawText);
       }
-    } catch {
-      parsedData = null;
     }
 
-    if (!parsedData) {
+    let degraded: MentorFeedback['degraded'];
+    let output: MentorModelOutput;
+
+    if (parsed.output) {
+      output = parsed.output;
+    } else {
       degraded = 'plain_text';
-      parsedData = {
-        summary: rawText.slice(0, 400),
-        wins: [],
-        gaps: [],
-        advice: [],
-        tomorrow: { focus: 'Continue roadmap', adjustments: [] },
-        memoryUpdate: 'Progress recorded via fallback.',
-      };
+      output = fallbackModelOutput(rawText);
     }
 
-    const validSourceIds = new Set(sources.map((s) => s.id));
+    if (!degraded && includedSources.length === 0) degraded = 'no_sources';
 
-    const processedAdvice = (parsedData.advice || []).map((adv) => {
-      let basis = adv.basis;
-      let sourceIds = adv.sourceIds || [];
-      if (basis === 'source') {
-        const hasValidSources = sourceIds.some((id) => validSourceIds.has(id));
-        if (!hasValidSources) {
-          basis = 'interpretation';
-          sourceIds = [];
-        }
-      } else {
-        sourceIds = [];
-      }
-      return {
-        text: adv.text,
-        basis,
-        sourceIds,
-      };
-    });
-
-    const feedbackUuidPrefix = Math.random().toString(36).slice(2, 8);
-    const processedAdjustments = (parsedData.tomorrow?.adjustments || []).map((adj, idx) => ({
-      id: `A-${feedbackUuidPrefix}-${idx + 1}`,
-      text: adj.text,
-      kind: adj.kind,
-      status: 'proposed' as const,
-    }));
-
-    const memoryUpdateWords = (parsedData.memoryUpdate || '')
-      .trim()
-      .split(/\s+/)
-      .slice(0, 150)
-      .join(' ');
-
+    const adjustmentPrefix = randomUUID().slice(0, 8);
+    const memoryUpdate = trimMemoryUpdate(output.memoryUpdate);
     const feedback: MentorFeedback = {
       v: 1,
       roadmapId: input.roadmapId,
       date: input.date,
-      summary: parsedData.summary,
-      wins: parsedData.wins || [],
-      gaps: parsedData.gaps || [],
-      advice: processedAdvice,
+      summary: output.summary,
+      wins: output.wins,
+      gaps: output.gaps,
+      advice: normalizeAdvice(output.advice, includedSources),
       tomorrow: {
-        focus: parsedData.tomorrow?.focus || '',
-        adjustments: processedAdjustments,
+        focus: output.tomorrow.focus,
+        adjustments: output.tomorrow.adjustments.map((adjustment, index) => ({
+          id: `A-${adjustmentPrefix}-${index + 1}`,
+          text: adjustment.text,
+          kind: adjustment.kind,
+          status: 'proposed',
+        })),
       },
-      memoryUpdate: memoryUpdateWords,
-      sources,
+      memoryUpdate,
+      sources: includedSources,
       provider: providerId,
-      model: modelName,
+      model,
       promptVersion: PROMPT_VERSION,
-      degraded,
       createdAt: this.deps.clock.now().toISOString(),
+      ...(degraded ? { degraded } : {}),
     };
 
-    const savedId = this.deps.mentorRepo.saveFeedback(feedback);
-    feedback.id = savedId;
-
-    if (memoryUpdateWords) {
+    feedback.id = this.deps.mentorRepo.saveFeedback(feedback);
+    if (memoryUpdate) {
       this.deps.mentorRepo.saveMemory({
         roadmapId: input.roadmapId,
         asOfDate: input.date,
-        summaryMd: memoryUpdateWords,
+        summaryMd: memoryUpdate,
       });
     }
 
-    return {
-      ok: true,
-      data: feedback,
-    };
+    return { ok: true, data: feedback };
   }
 }
 
