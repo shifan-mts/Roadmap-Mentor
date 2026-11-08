@@ -1,5 +1,5 @@
 # STATUS core
-Updated: 2026-11-08 13:57
+Updated: 2026-11-08 13:58
 ## Done
 - Sprint 0: package scaffold created by the manager.
 - A1: line-oriented roadmap parser, frontmatter validation, estimate parser; valid-small, valid-30day and 10 invalid fixtures; 57 tests, 96% line coverage.
@@ -7,10 +7,11 @@ Updated: 2026-11-08 13:57
 - A3: pure schedule/date utilities with shifts, leap day and DST-safe tests; 100% coverage.
 - A4: roadmap validate/import/list/get/archive/shift, idempotent re-import preserving state; 12 tests.
 - A5: task today/forDay/setStatus/override/addCustom with shifts, overdue, custom tasks; 18 tests.
+- A6: journal save/get/list with validation, date filters and literal search; 10 tests.
 ## In progress
 - none
 ## Next
-- A6 journal, A7 progress
+- A7 progress, A8 reports
 - A6 journal, A7 progress, A8 reports, A9 repositories, A10 composition
 ## Blockers / change requests
 - Manager: `pnpm-workspace.yaml` now sets `allowBuilds.better-sqlite3: true` so pnpm 11 installs the native module. Please keep this when merging.
