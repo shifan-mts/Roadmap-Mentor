@@ -12,6 +12,7 @@ import type { Db } from '../db';
 import { isValidISODate } from '../roadmap/parser/frontmatter';
 import { err, ok } from '../result';
 import { addDays, dayForDate, diffDays, scheduledDate } from '../schedule';
+import { streakEndingOn } from '../stats/streak';
 import { findRoadmap, loadShifts, loadTaskRows, loadTaskStates, roadmapMeta } from '../store';
 
 export interface ProgressService {
@@ -20,29 +21,6 @@ export interface ProgressService {
 }
 
 export function createProgressService(db: Db, clock: Clock): ProgressService {
-  function streakDays(): number {
-    const rows = db
-      .prepare(
-        `SELECT substr(completed_at, 1, 10) AS date FROM task_state
-         WHERE status = 'done' AND completed_at IS NOT NULL`,
-      )
-      .all() as { date: string }[];
-    const days = new Set(rows.map((row) => row.date));
-
-    const today = clock.today();
-    let cursor: ISODate | null = days.has(today)
-      ? today
-      : days.has(addDays(today, -1))
-        ? addDays(today, -1)
-        : null;
-    let streak = 0;
-    while (cursor !== null && days.has(cursor)) {
-      streak += 1;
-      cursor = addDays(cursor, -1);
-    }
-    return streak;
-  }
-
   return {
     overview(roadmapId) {
       const row = findRoadmap(db, roadmapId);
@@ -91,7 +69,7 @@ export function createProgressService(db: Db, clock: Clock): ProgressService {
         skipped,
         pending,
         pctDone,
-        streakDays: streakDays(),
+        streakDays: streakEndingOn(db, today),
         currentDay,
         behindByDays: earliest === undefined ? 0 : diffDays(earliest, today),
         overdueCount: overdue.length,
