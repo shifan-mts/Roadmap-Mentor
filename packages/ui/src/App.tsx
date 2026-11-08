@@ -1,0 +1,36 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { HashRouter, Route, Routes } from 'react-router-dom';
+
+import { AppShell } from './components/layout/AppShell';
+import { ToastProvider } from './components/toast';
+import { PlaceholderPage } from './pages/PlaceholderPage';
+import { ThemeProvider } from './theme';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <ToastProvider>
+          <HashRouter>
+            <AppShell>
+              <Routes>
+                <Route path="/" element={<PlaceholderPage title="Overview" />} />
+                <Route path="/today" element={<PlaceholderPage title="Today" />} />
+                <Route path="/roadmaps" element={<PlaceholderPage title="Roadmaps" />} />
+                <Route path="/journal" element={<PlaceholderPage title="Journal" />} />
+                <Route path="/mentor" element={<PlaceholderPage title="Mentor" />} />
+                <Route path="/history" element={<PlaceholderPage title="History" />} />
+                <Route path="/settings" element={<PlaceholderPage title="Settings" />} />
+                <Route path="*" element={<PlaceholderPage title="Not found" />} />
+              </Routes>
+            </AppShell>
+          </HashRouter>
+        </ToastProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+}

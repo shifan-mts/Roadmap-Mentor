@@ -1,0 +1,69 @@
+@import 'tailwindcss';
+
+/* Dark mode is class-driven so Settings can override the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-muted: #f0f1f3;
+  --border: #e2e4e8;
+  --fg: #17191d;
+  --fg-muted: #6b7280;
+  --accent: #4f46e5;
+  --accent-fg: #ffffff;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+  --ring: #6366f1;
+}
+
+.dark {
+  --bg: #111214;
+  --surface: #181a1e;
+  --surface-muted: #212429;
+  --border: #2c3037;
+  --fg: #eceef1;
+  --fg-muted: #9aa1ab;
+  --accent: #818cf8;
+  --accent-fg: #101116;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --ring: #818cf8;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-ring: var(--ring);
+  --radius-card: 10px;
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-bg font-sans text-sm text-fg antialiased;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}

@@ -1,13 +1,16 @@
 # STATUS ui
-Updated: 2026-11-08 13:30
+Updated: 2026-11-08 13:56
 ## Done
 - Sprint 0: package scaffold created by the manager.
+- B1: Vite + React + Tailwind v4 + shadcn-style primitives, theme tokens (light/dark/system), app shell with sidebar, hash router with 7 routes, toast provider, Loading/EmptyState/ErrorState. `typecheck`, `test`, `build` and eslint pass; dev server serves on :5175.
 ## In progress
 - none
 ## Next
-- B1 scaffold and theme, B2 API layer and MockApi, B3 Today page
+- B2 API layer and MockApi, B3 Today page
 - B4 Overview, B5 Roadmaps, B6 Journal and History, B7 Mentor, B8 Settings, B9 polish
 ## Blockers / change requests
 - none
 ## Dependencies added
-- none
+- react, react-dom, react-router-dom, @tanstack/react-query, recharts, lucide-react, clsx, tailwind-merge, class-variance-authority, @radix-ui/react-dialog, @radix-ui/react-switch (shadcn/ui stack; dialog + switch replace copied radix source).
+- Dev: vite ^7 (vitest 3 in the workspace resolves vite 7; vite 8 breaks @vitejs/plugin-react 6), @vitejs/plugin-react ^5, tailwindcss + @tailwindcss/vite, jsdom, Testing Library.
+- Note: `pnpm-lock.yaml` is updated by install; it is manager-owned but unavoidable. No root package.json change.
