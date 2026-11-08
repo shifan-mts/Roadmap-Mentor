@@ -1,0 +1,62 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`render > renders compact and keeps it under 400 tokens 1`] = `
+"D1 2026-11-09 | small-roadmap | today 50% | total 14% | streak 1
+DONE D01-T01 "Install the toolchain" (35m) how: installed with pnpm
+MISS D01-T03 "Write a first script" why: no time
+SKIP D01-T02 "Read the language basics"
+TIME est 135m act 35m"
+`;
+
+exports[`render > renders json 1`] = `
+"{
+  "v": 1,
+  "roadmapId": "small-roadmap",
+  "date": "2026-11-09",
+  "day": 1,
+  "pctToday": 50,
+  "pctTotal": 14,
+  "streak": 1,
+  "done": [
+    {
+      "key": "D01-T01",
+      "title": "Install the toolchain",
+      "how": "installed with pnpm",
+      "actualMin": 35
+    }
+  ],
+  "missed": [
+    {
+      "key": "D01-T03",
+      "title": "Write a first script",
+      "why": "no time"
+    }
+  ],
+  "skipped": [
+    {
+      "key": "D01-T02",
+      "title": "Read the language basics"
+    }
+  ],
+  "minutes": {
+    "estimated": 135,
+    "actual": 35
+  }
+}
+"
+`;
+
+exports[`render > renders markdown 1`] = `
+"# Day 1 · 2026-11-09 · small-roadmap
+Done 1/3 (50%) · Streak 1 · Overall 14% · Time 35m (est. 135m)
+
+## Completed
+- [x] D01-T01 Install the toolchain. How: installed with pnpm (35m)
+
+## Not done
+- [ ] D01-T03 Write a first script. Why: no time
+
+## Skipped
+- D01-T02 Read the language basics
+"
+`;
