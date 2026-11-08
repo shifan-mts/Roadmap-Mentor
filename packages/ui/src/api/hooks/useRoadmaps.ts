@@ -1,0 +1,64 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api } from '../index';
+import { qk } from './keys';
+import { unwrap } from './unwrap';
+
+export function useRoadmaps() {
+  return useQuery({
+    queryKey: qk.roadmaps,
+    queryFn: async () => unwrap(await api.roadmap.list()),
+  });
+}
+
+export function useRoadmap(id: string | undefined) {
+  return useQuery({
+    queryKey: qk.roadmap(id ?? 'none'),
+    enabled: Boolean(id),
+    queryFn: async () => {
+      if (!id) throw new Error('No roadmap selected');
+      return unwrap(await api.roadmap.get(id));
+    },
+  });
+}
+
+export function useValidateRoadmap() {
+  return useMutation({
+    mutationFn: async (markdown: string) => unwrap(await api.roadmap.validate(markdown)),
+  });
+}
+
+export function useImportRoadmap() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (markdown: string) => unwrap(await api.roadmap.import(markdown)),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.roadmaps });
+      void client.invalidateQueries({ queryKey: qk.settings });
+    },
+  });
+}
+
+export function useArchiveRoadmap() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.roadmap.archive(id)),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: qk.roadmaps });
+      void client.invalidateQueries({ queryKey: qk.settings });
+    },
+  });
+}
+
+export function useShiftSchedule() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { roadmapId: string; fromDay: number; days: number }) =>
+      unwrap(await api.roadmap.shiftSchedule(input.roadmapId, input.fromDay, input.days)),
+    onSuccess: (_data, input) => {
+      void client.invalidateQueries({ queryKey: qk.roadmap(input.roadmapId) });
+      void client.invalidateQueries({ queryKey: qk.today(input.roadmapId) });
+      void client.invalidateQueries({ queryKey: qk.overview(input.roadmapId) });
+    },
+  });
+}
