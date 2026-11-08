@@ -230,7 +230,7 @@ describe('addCustom', () => {
     );
 
     expect(view).toMatchObject({
-      key: 'custom:1',
+      key: 'C-1',
       origin: 'custom',
       dayNumber: null,
       scheduledDate: '2026-11-09',
@@ -242,7 +242,7 @@ describe('addCustom', () => {
     });
 
     const today = expectOk(tasks.today('small-roadmap'));
-    expect(today.tasks.at(-1)?.key).toBe('custom:1');
+    expect(today.tasks.at(-1)?.key).toBe('C-1');
   });
 
   it('shows past custom tasks as overdue', () => {
@@ -253,8 +253,8 @@ describe('addCustom', () => {
     expect(view.overdue).toBe(true);
 
     const today = expectOk(tasks.today('small-roadmap'));
-    expect(today.tasks.map((item) => item.key)).not.toContain('custom:1');
-    expect(today.overdue.map((item) => item.key)).toContain('custom:1');
+    expect(today.tasks.map((item) => item.key)).not.toContain('C-1');
+    expect(today.overdue.map((item) => item.key)).toContain('C-1');
   });
 
   it('validates the input', () => {

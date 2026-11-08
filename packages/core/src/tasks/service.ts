@@ -90,7 +90,7 @@ function viewForRoadmapTask(task: TaskRow, scheduled: ISODate, ctx: ViewContext)
 
 function viewForCustomTask(row: CustomTaskRow, today: ISODate): TaskView {
   return {
-    key: `custom:${row.id}`,
+    key: `C-${row.id}`,
     origin: 'custom',
     dayNumber: null,
     scheduledDate: row.date,
