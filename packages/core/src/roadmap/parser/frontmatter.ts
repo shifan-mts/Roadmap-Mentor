@@ -26,9 +26,7 @@ export function isValidISODate(value: string): boolean {
   const [year, month, day] = value.split('-').map(Number) as [number, number, number];
   const date = new Date(Date.UTC(year, month - 1, day));
   return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   );
 }
 
@@ -71,7 +69,11 @@ export function parseFrontmatter(markdown: string): FrontmatterResult {
     return {
       ...empty,
       issues: [
-        issue(1, 'MISSING_FRONTMATTER', 'Roadmap frontmatter is required and must start on line 1.'),
+        issue(
+          1,
+          'MISSING_FRONTMATTER',
+          'Roadmap frontmatter is required and must start on line 1.',
+        ),
       ],
     };
   }
@@ -87,7 +89,9 @@ export function parseFrontmatter(markdown: string): FrontmatterResult {
   if (end === -1) {
     return {
       ...empty,
-      issues: [issue(1, 'MISSING_FRONTMATTER', 'Frontmatter is not closed with a second --- line.')],
+      issues: [
+        issue(1, 'MISSING_FRONTMATTER', 'Frontmatter is not closed with a second --- line.'),
+      ],
     };
   }
 

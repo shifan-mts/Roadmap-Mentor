@@ -13,7 +13,8 @@ function codes(markdown: string): string[] {
   return parseRoadmap(markdown).issues.map((item) => item.code);
 }
 
-const HEADER = '---\nid: sample\ntitle: Sample\nstart_date: 2026-11-09\nduration: 1\nversion: 1\n---\n';
+const HEADER =
+  '---\nid: sample\ntitle: Sample\nstart_date: 2026-11-09\nduration: 1\nversion: 1\n---\n';
 
 function roadmap(body: string): string {
   return `${HEADER}${body}`;
@@ -147,7 +148,11 @@ describe('parseRoadmap - warnings', () => {
     );
 
     expect(result.issues).toEqual([
-      expect.objectContaining({ code: 'GAP_IN_DAYS', severity: 'warning', message: expect.stringContaining('Day 2') }),
+      expect.objectContaining({
+        code: 'GAP_IN_DAYS',
+        severity: 'warning',
+        message: expect.stringContaining('Day 2'),
+      }),
     ]);
   });
 
@@ -194,8 +199,10 @@ describe('parseRoadmap - blocking errors', () => {
   });
 
   it('reports a missing task key', () => {
-    expect(codes('---\nid: s\ntitle: S\nstart_date: 2026-11-09\n---\n## Day 01 - A\n\n### Tasks\n- [ ] no key\n')).toContain(
-      'MISSING_TASK_KEY',
-    );
+    expect(
+      codes(
+        '---\nid: s\ntitle: S\nstart_date: 2026-11-09\n---\n## Day 01 - A\n\n### Tasks\n- [ ] no key\n',
+      ),
+    ).toContain('MISSING_TASK_KEY');
   });
 });
