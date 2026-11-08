@@ -6,13 +6,14 @@ import { describe, expect, it } from 'vitest';
 
 import { openDatabase } from '../db';
 import { createRoadmapService } from '../roadmap/service';
+import { createTaskService, type TaskService } from '../tasks/service';
 import { createJournalService, type JournalService } from './service';
 
 function fixture(name: string): string {
   return readFileSync(join(process.cwd(), '../../fixtures/roadmaps', name), 'utf8');
 }
 
-function setup(): { state: { today: string }; journal: JournalService } {
+function setup(): { state: { today: string }; journal: JournalService; tasks: TaskService } {
   const state = { today: '2026-11-09' };
   const clock: Clock = {
     now: () => new Date(`${state.today}T08:00:00.000Z`),
@@ -20,7 +21,11 @@ function setup(): { state: { today: string }; journal: JournalService } {
   };
   const db = openDatabase(':memory:', { now: () => new Date(`${state.today}T08:00:00.000Z`) });
   createRoadmapService(db, clock).import(fixture('valid-small.md'));
-  return { state, journal: createJournalService(db, clock) };
+  return {
+    state,
+    journal: createJournalService(db, clock),
+    tasks: createTaskService(db, clock),
+  };
 }
 
 function expectOk<T>(result: Result<T>): T {
@@ -93,6 +98,23 @@ describe('save', () => {
     expectErr(journal.save('missing', { taskKey: 'D01-T01' }), 'NOT_FOUND');
     expectErr(journal.save('small-roadmap', { taskKey: 'D99-T99' }), 'NOT_FOUND');
   });
+
+  it('saves a custom task journal', () => {
+    const { tasks, journal } = setup();
+    expectOk(
+      tasks.addCustom({ roadmapId: 'small-roadmap', date: '2026-11-09', title: 'Call the mentor' }),
+    );
+
+    const saved = expectOk(
+      journal.save('small-roadmap', { taskKey: 'C-1', howDone: 'called', actualMin: 10 }),
+    );
+    expect(saved).toMatchObject({ taskKey: 'C-1', howDone: 'called', actualMin: 10 });
+  });
+
+  it('rejects unknown custom task ids', () => {
+    const { journal } = setup();
+    expectErr(journal.save('small-roadmap', { taskKey: 'C-99' }), 'NOT_FOUND');
+  });
 });
 
 describe('get', () => {
@@ -110,6 +132,25 @@ describe('get', () => {
   it('returns NOT_FOUND for an unknown roadmap', () => {
     const { journal } = setup();
     expectErr(journal.get('missing', 'D01-T01'), 'NOT_FOUND');
+  });
+
+  it('returns a saved custom task journal', () => {
+    const { tasks, journal } = setup();
+    expectOk(
+      tasks.addCustom({ roadmapId: 'small-roadmap', date: '2026-11-09', title: 'Call the mentor' }),
+    );
+    expect(expectOk(journal.get('small-roadmap', 'C-1'))).toBeNull();
+
+    journal.save('small-roadmap', { taskKey: 'C-1', howDone: 'called' });
+    expect(expectOk(journal.get('small-roadmap', 'C-1'))).toMatchObject({
+      taskKey: 'C-1',
+      howDone: 'called',
+    });
+  });
+
+  it('returns NOT_FOUND for an unknown custom task id', () => {
+    const { journal } = setup();
+    expectErr(journal.get('small-roadmap', 'C-99'), 'NOT_FOUND');
   });
 });
 
@@ -161,6 +202,18 @@ describe('list', () => {
     expect(
       expectOk(journal.list('small-roadmap', { query: 'deploy' })).map((row) => row.taskKey),
     ).toEqual(['D03-T02']);
+  });
+
+  it('uses the custom task title', () => {
+    const { tasks, journal } = setup();
+    expectOk(
+      tasks.addCustom({ roadmapId: 'small-roadmap', date: '2026-11-09', title: 'Call the mentor' }),
+    );
+    journal.save('small-roadmap', { taskKey: 'C-1', howDone: 'called' });
+
+    const rows = expectOk(journal.list('small-roadmap'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ taskKey: 'C-1', title: 'Call the mentor' });
   });
 
   it('validates filters and the roadmap', () => {

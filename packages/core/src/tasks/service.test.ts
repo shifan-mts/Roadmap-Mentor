@@ -5,6 +5,7 @@ import type { Clock, ErrorCode, Result, TaskStatus } from '@rm/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { openDatabase } from '../db';
+import { createJournalService } from '../journal/service';
 import { createRoadmapService } from '../roadmap/service';
 import { createTaskService, type TaskService } from './service';
 
@@ -214,6 +215,79 @@ describe('override', () => {
     expectErr(tasks.override('small-roadmap', 'D01-T01', { estimateMin: 1.5 }), 'VALIDATION');
     expectErr(tasks.override('small-roadmap', 'D99-T99', { title: 'x' }), 'NOT_FOUND');
     expectErr(tasks.override('missing', 'D01-T01', { title: 'x' }), 'NOT_FOUND');
+  });
+});
+
+describe('custom task status', () => {
+  it('marks a custom task done', () => {
+    const { tasks } = setup();
+    const added = expectOk(
+      tasks.addCustom({
+        roadmapId: 'small-roadmap',
+        date: '2026-11-09',
+        title: 'Call the mentor',
+        estimateMin: 20,
+      }),
+    );
+
+    const view = expectOk(tasks.setStatus('small-roadmap', added.key, 'done'));
+    expect(view).toMatchObject({
+      key: 'C-1',
+      origin: 'custom',
+      dayNumber: null,
+      scheduledDate: '2026-11-09',
+      title: 'Call the mentor',
+      estimateMin: 20,
+      status: 'done',
+      completedAt: FIXED_ISO,
+      overdue: false,
+    });
+  });
+
+  it('clears completedAt when a custom task is skipped', () => {
+    const { tasks } = setup();
+    expectOk(
+      tasks.addCustom({ roadmapId: 'small-roadmap', date: '2026-11-09', title: 'Call the mentor' }),
+    );
+    expectOk(tasks.setStatus('small-roadmap', 'C-1', 'done'));
+
+    const view = expectOk(tasks.setStatus('small-roadmap', 'C-1', 'skipped'));
+    expect(view.status).toBe('skipped');
+    expect(view.completedAt).toBeUndefined();
+  });
+
+  it('rejects unknown custom ids and the same id from another roadmap', () => {
+    const { roadmap, tasks } = setup();
+    expectErr(tasks.setStatus('small-roadmap', 'C-99', 'done'), 'NOT_FOUND');
+
+    expectOk(roadmap.import(fixture('valid-30day.md')));
+    const other = expectOk(
+      tasks.addCustom({
+        roadmapId: 'fullstack-roadmap',
+        date: '2026-11-09',
+        title: 'Other roadmap task',
+      }),
+    );
+    expect(other.key).toBe('C-1');
+    expectErr(tasks.setStatus('small-roadmap', other.key, 'done'), 'NOT_FOUND');
+    expectOk(tasks.setStatus('fullstack-roadmap', other.key, 'done'));
+  });
+
+  it('includes the journal for today and overdue custom tasks', () => {
+    const { db, clock, tasks } = setup();
+    const journal = createJournalService(db, clock);
+    expectOk(
+      tasks.addCustom({ roadmapId: 'small-roadmap', date: '2026-11-09', title: 'Today chore' }),
+    );
+    expectOk(
+      tasks.addCustom({ roadmapId: 'small-roadmap', date: '2026-11-07', title: 'Old chore' }),
+    );
+    expectOk(journal.save('small-roadmap', { taskKey: 'C-1', howDone: 'today done' }));
+    expectOk(journal.save('small-roadmap', { taskKey: 'C-2', howDone: 'old done' }));
+
+    const view = expectOk(tasks.today('small-roadmap'));
+    expect(view.tasks.find((item) => item.key === 'C-1')?.journal?.howDone).toBe('today done');
+    expect(view.overdue.find((item) => item.key === 'C-2')?.journal?.howDone).toBe('old done');
   });
 });
 

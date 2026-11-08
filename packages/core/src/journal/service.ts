@@ -16,6 +16,18 @@ export interface JournalService {
 
 type JournalListRow = JournalRow & { title: string; date: string };
 
+const CUSTOM_KEY = /^C-(\d+)$/;
+
+function customTaskExists(db: Db, roadmapId: string, taskKey: string): boolean | undefined {
+  const match = CUSTOM_KEY.exec(taskKey);
+  if (!match) return undefined;
+  return (
+    db
+      .prepare('SELECT id FROM custom_tasks WHERE roadmap_id = ? AND id = ?')
+      .get(roadmapId, Number(match[1])) !== undefined
+  );
+}
+
 function toEntry(row: JournalRow): JournalEntry {
   return {
     taskKey: row.taskKey,
@@ -55,10 +67,14 @@ export function createJournalService(db: Db, clock: Clock): JournalService {
       if (!findRoadmap(db, roadmapId)) {
         return err('NOT_FOUND', `Roadmap ${roadmapId} was not found.`);
       }
-      const task = db
-        .prepare('SELECT key FROM tasks WHERE roadmap_id = ? AND key = ?')
-        .get(roadmapId, input.taskKey);
-      if (!task) return err('NOT_FOUND', `Task ${input.taskKey} was not found.`);
+      const custom = customTaskExists(db, roadmapId, input.taskKey);
+      if (custom === false) return err('NOT_FOUND', `Task ${input.taskKey} was not found.`);
+      if (custom === undefined) {
+        const task = db
+          .prepare('SELECT key FROM tasks WHERE roadmap_id = ? AND key = ?')
+          .get(roadmapId, input.taskKey);
+        if (!task) return err('NOT_FOUND', `Task ${input.taskKey} was not found.`);
+      }
 
       const now = clock.now().toISOString();
       db.prepare(
@@ -87,6 +103,9 @@ export function createJournalService(db: Db, clock: Clock): JournalService {
     get(roadmapId, taskKey) {
       if (!findRoadmap(db, roadmapId)) {
         return err('NOT_FOUND', `Roadmap ${roadmapId} was not found.`);
+      }
+      if (customTaskExists(db, roadmapId, taskKey) === false) {
+        return err('NOT_FOUND', `Task ${taskKey} was not found.`);
       }
       const row = loadJournalEntry(db, roadmapId, taskKey);
       return ok(row === undefined ? null : toEntry(row));
@@ -126,10 +145,12 @@ export function createJournalService(db: Db, clock: Clock): JournalService {
         .prepare(
           `SELECT j.task_key AS taskKey, j.how_done AS howDone, j.blockers, j.difficulty,
                   j.actual_min AS actualMin, j.updated_at AS updatedAt,
-                  COALESCE(t.title, j.task_key) AS title,
+                  COALESCE(t.title, c.title, j.task_key) AS title,
                   substr(j.updated_at, 1, 10) AS date
            FROM journal j
            LEFT JOIN tasks t ON t.roadmap_id = j.roadmap_id AND t.key = j.task_key
+           LEFT JOIN custom_tasks c
+             ON c.roadmap_id = j.roadmap_id AND ('C-' || c.id) = j.task_key
            WHERE ${conditions.join(' AND ')}
            ORDER BY j.updated_at DESC, j.task_key`,
         )

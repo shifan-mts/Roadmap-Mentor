@@ -51,6 +51,7 @@ interface ViewContext {
 }
 
 const STATUSES: readonly TaskStatus[] = ['pending', 'done', 'skipped'];
+const CUSTOM_KEY = /^C-(\d+)$/;
 
 function toJournal(row: JournalRow): JournalEntry {
   return {
@@ -88,9 +89,15 @@ function viewForRoadmapTask(task: TaskRow, scheduled: ISODate, ctx: ViewContext)
   };
 }
 
-function viewForCustomTask(row: CustomTaskRow, today: ISODate): TaskView {
+function viewForCustomTask(
+  row: CustomTaskRow,
+  today: ISODate,
+  journals?: Map<string, JournalRow>,
+): TaskView {
+  const key = `C-${row.id}`;
+  const journal = journals?.get(key);
   return {
-    key: `C-${row.id}`,
+    key,
     origin: 'custom',
     dayNumber: null,
     scheduledDate: row.date,
@@ -100,6 +107,7 @@ function viewForCustomTask(row: CustomTaskRow, today: ISODate): TaskView {
     status: row.status,
     ...(row.completedAt === null ? {} : { completedAt: row.completedAt }),
     overdue: row.status === 'pending' && row.date < today,
+    ...(journal === undefined ? {} : { journal: toJournal(journal) }),
   };
 }
 
@@ -160,7 +168,7 @@ export function createTaskService(db: Db, clock: Clock): TaskService {
         .filter((task) => task.day_number === dayNumber && !isHidden(ctx, task.key))
         .map((task) => viewForRoadmapTask(task, ctx.today, ctx));
       const custom = loadCustomTasks(db, roadmapId, ctx.today).map((row) =>
-        viewForCustomTask(row, ctx.today),
+        viewForCustomTask(row, ctx.today, ctx.journals),
       );
 
       const overdue = [
@@ -171,7 +179,7 @@ export function createTaskService(db: Db, clock: Clock): TaskService {
           ),
         ...loadCustomTasks(db, roadmapId)
           .filter((row) => row.date !== ctx.today)
-          .map((row) => viewForCustomTask(row, ctx.today)),
+          .map((row) => viewForCustomTask(row, ctx.today, ctx.journals)),
       ]
         .filter((task) => task.overdue)
         .sort((a, b) =>
@@ -233,6 +241,27 @@ export function createTaskService(db: Db, clock: Clock): TaskService {
       if (!findRoadmap(db, roadmapId)) {
         return err('NOT_FOUND', `Roadmap ${roadmapId} was not found.`);
       }
+
+      const customMatch = CUSTOM_KEY.exec(taskKey);
+      if (customMatch) {
+        const id = Number(customMatch[1]);
+        const custom = loadCustomTasks(db, roadmapId).find((row) => row.id === id);
+        if (!custom) return err('NOT_FOUND', `Task ${taskKey} was not found.`);
+
+        const completedAt = status === 'done' ? clock.now().toISOString() : null;
+        db.prepare(
+          'UPDATE custom_tasks SET status = ?, completed_at = ? WHERE roadmap_id = ? AND id = ?',
+        ).run(status, completedAt, roadmapId, id);
+
+        return ok(
+          viewForCustomTask(
+            { ...custom, status, completedAt },
+            clock.today(),
+            loadJournal(db, roadmapId),
+          ),
+        );
+      }
+
       const task = loadTaskRows(db, roadmapId).find((row) => row.key === taskKey);
       if (!task) return err('NOT_FOUND', `Task ${taskKey} was not found.`);
 
