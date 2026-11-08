@@ -27,6 +27,21 @@ export function useReport(roadmapId: string | undefined, date: ISODate | undefin
   });
 }
 
+export function useRenderedReport(
+  roadmapId: string | undefined,
+  date: ISODate | undefined,
+  format: ExportFormat = 'markdown',
+) {
+  return useQuery({
+    queryKey: [...qk.report(roadmapId ?? 'none', date ?? 'none'), 'rendered', format],
+    enabled: Boolean(roadmapId && date),
+    queryFn: async () => {
+      if (!roadmapId || !date) throw new Error('No date selected');
+      return unwrap(await api.reports.render(roadmapId, date, format));
+    },
+  });
+}
+
 export function useRenderReport(roadmapId: string | undefined) {
   return useMutation({
     mutationFn: async (input: { date: ISODate; format: ExportFormat }) => {

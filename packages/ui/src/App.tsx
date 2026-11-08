@@ -3,6 +3,8 @@ import { HashRouter, Route, Routes } from 'react-router-dom';
 
 import { AppShell } from './components/layout/AppShell';
 import { ToastProvider } from './components/toast';
+import { HistoryPage } from './pages/HistoryPage';
+import { JournalPage } from './pages/JournalPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { RoadmapsPage } from './pages/RoadmapsPage';
@@ -24,9 +26,9 @@ export function App() {
                 <Route path="/" element={<OverviewPage />} />
                 <Route path="/today" element={<TodayPage />} />
                 <Route path="/roadmaps" element={<RoadmapsPage />} />
-                <Route path="/journal" element={<PlaceholderPage title="Journal" />} />
+                <Route path="/journal" element={<JournalPage />} />
                 <Route path="/mentor" element={<PlaceholderPage title="Mentor" />} />
-                <Route path="/history" element={<PlaceholderPage title="History" />} />
+                <Route path="/history" element={<HistoryPage />} />
                 <Route path="/settings" element={<PlaceholderPage title="Settings" />} />
                 <Route path="*" element={<PlaceholderPage title="Not found" />} />
               </Routes>

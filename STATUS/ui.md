@@ -1,5 +1,5 @@
 # STATUS ui
-Updated: 2026-11-08 18:56
+Updated: 2026-11-08 19:09
 ## Done
 - Sprint 0: package scaffold created by the manager.
 - B1: Vite + React + Tailwind v4 + shadcn-style primitives, theme tokens (light/dark/system), app shell with sidebar, hash router with 7 routes, toast provider, Loading/EmptyState/ErrorState. `typecheck`, `test`, `build` and eslint pass; dev server serves on :5175.
@@ -7,10 +7,11 @@ Updated: 2026-11-08 18:56
 - B3: Today page — day header, milestone banner, checklist with optimistic done/skip/undo, overdue list, next-day and focus cards, log drawer (howDone, blockers, difficulty, minutes), report build + preview dialog. Two Testing Library tests pass.
 - B4: Overview page — progress/streak/today/schedule cards, Recharts daily and weekly charts with aria labels, next milestone, latest mentor tip (today via `mentor.get`, else newest history). Empty and error states. Two tests.
 - B5: Roadmaps page — paste/drag-drop/file import, validate-first with issues grouped by severity and line numbers, Import disabled on errors, roadmap list with archive, day-by-day detail, shift-schedule dialog. Two tests.
+- B6: Journal page (search + date range, edit dialog) and History page (report list, rendered Markdown viewer, per-format export, export all, backup) with path toasts. Two tests.
 ## In progress
 - none
 ## Next
-- B6 Journal and History pages
+- B7 Mentor page
 - B4 Overview, B5 Roadmaps, B6 Journal and History, B7 Mentor, B8 Settings, B9 polish
 ## Blockers / change requests
 - none
