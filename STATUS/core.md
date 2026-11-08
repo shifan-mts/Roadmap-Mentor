@@ -1,13 +1,15 @@
 # STATUS core
-Updated: 2026-11-08 13:30
+Updated: 2026-11-08 13:45
 ## Done
 - Sprint 0: package scaffold created by the manager.
+- A1: line-oriented roadmap parser, frontmatter validation, estimate parser; valid-small, valid-30day and 10 invalid fixtures; 57 tests, 96% line coverage.
 ## In progress
 - none
 ## Next
-- A1 parser, A2 database, A3 schedule, A4 roadmap service, A5 tasks service
+- A2 database and migrations, A3 schedule, A4 roadmap service, A5 tasks service
 - A6 journal, A7 progress, A8 reports, A9 repositories, A10 composition
 ## Blockers / change requests
-- none
+- Manager: `pnpm-workspace.yaml` now sets `allowBuilds.better-sqlite3: true` so pnpm 11 installs the native module. Please keep this when merging.
 ## Dependencies added
-- none
+- better-sqlite3, yaml, zod: parser and SQLite persistence.
+- @types/better-sqlite3, @vitest/coverage-v8 (dev): types and coverage acceptance checks.
