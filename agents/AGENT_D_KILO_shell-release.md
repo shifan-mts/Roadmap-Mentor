@@ -19,6 +19,16 @@ You never edit `core`, `ai`, `research`, `ui` or `contracts`. When something in 
 
 `AGENTS.md` → `docs/02_CONTRACTS.md` (all, especially 7 SecretStore, 9 Settings, 10 AppApi, 11 dependency rules) → `docs/01_FULL_REPORT.md` sections 10 and 12.
 
+## Manager note — 2026-11-08
+
+- Core is complete and merged into `main` (`b3ed863`); `createCore` and all repositories are
+  available. AI, UI and research branches are still unmerged, so keep thin adapters/mocks until
+  the manager says they are integrated.
+- Your worktree is clean; no uncommitted-work risk. Continue D1 then D2, one commit per task,
+  and update `STATUS/shell.md` before stopping.
+- Prioritise D4 (composition root + IPC using `createCore`) and D5 (preload `AppApi`) once D1/D2
+  are green; they unblock real end-to-end work. Commit and update STATUS after every task.
+
 ## Tool note (Kilo)
 
 Kilo's "Auto Free" mode (`kilo-auto/free` in the model picker) routes to whichever hosted models are currently free. The free list changes, so check `/models` at the start of each session. If quality drops or a limit appears: commit, update STATUS, stop. You can also point Kilo at a local Ollama model as a fallback.
