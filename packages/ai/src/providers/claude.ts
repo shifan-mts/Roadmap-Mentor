@@ -7,6 +7,17 @@ import type {
   SecretStore,
   SettingsRepo,
 } from '@rm/contracts';
+import {
+  CLOUD_TIMEOUT_MS,
+  fetchWithTimeout,
+  mapHttpError,
+  mapThrownError,
+  readApiKey,
+  resolveModel,
+} from './shared';
+
+const BASE_URL = 'https://api.anthropic.com/v1';
+const JSON_INSTRUCTION = 'Return only a valid JSON object. Do not wrap it in markdown.';
 
 export class ClaudeProvider implements AiProvider {
   readonly id: ProviderId = 'claude';
@@ -18,86 +29,84 @@ export class ClaudeProvider implements AiProvider {
   ) {}
 
   async isConfigured(): Promise<boolean> {
-    const key = await this.secretStore.get('apikey:claude');
-    return Boolean(key && key.trim().length > 0);
+    return (await readApiKey(this.secretStore, 'apikey:claude', 'Claude')).ok;
   }
 
   async listModels(): Promise<string[]> {
-    return ['claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022'];
+    const key = await readApiKey(this.secretStore, 'apikey:claude', 'Claude');
+    if (!key.ok) return [];
+
+    try {
+      const resp = await fetchWithTimeout(
+        this.fetchFn,
+        `${BASE_URL}/models`,
+        {
+          headers: {
+            'x-api-key': key.data,
+            'anthropic-version': '2023-06-01',
+          },
+        },
+        CLOUD_TIMEOUT_MS,
+      );
+      if (!resp.ok) return [];
+      const data = (await resp.json()) as { data?: Array<{ id?: string }> };
+      return (data.data ?? [])
+        .map((model) => model.id)
+        .filter((id): id is string => typeof id === 'string');
+    } catch {
+      return [];
+    }
   }
 
   async complete(req: CompletionRequest): Promise<Result<CompletionResult>> {
-    const key = await this.secretStore.get('apikey:claude');
-    if (!key) {
-      return {
-        ok: false,
-        error: { code: 'PROVIDER_AUTH', message: 'Claude API key not configured' },
-      };
-    }
+    const key = await readApiKey(this.secretStore, 'apikey:claude', 'Claude');
+    if (!key.ok) return { ok: false, error: key.error };
 
     const { models } = this.settings.get();
-    const model = models.claude || 'claude-3-5-sonnet-20241022';
+    const modelResult = await resolveModel('Claude', models.claude, () => this.listModels());
+    if (!modelResult.ok) return { ok: false, error: modelResult.error };
 
-    let systemPrompt: string | undefined = undefined;
+    const systemParts: string[] = [];
     const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
 
     for (const msg of req.messages) {
       if (msg.role === 'system') {
-        systemPrompt = msg.content;
+        systemParts.push(msg.content);
       } else {
-        messages.push({
-          role: msg.role,
-          content: msg.content,
-        });
+        messages.push({ role: msg.role, content: msg.content });
       }
     }
 
+    if (req.json) systemParts.push(JSON_INSTRUCTION);
+
     const body: Record<string, unknown> = {
-      model,
+      model: modelResult.data,
       messages,
       max_tokens: req.maxTokens ?? 4096,
     };
 
-    if (systemPrompt) {
-      body.system = systemPrompt;
-    }
-
-    if (req.temperature !== undefined) {
-      body.temperature = req.temperature;
-    }
+    if (systemParts.length > 0) body.system = systemParts.join('\n\n');
+    if (req.temperature !== undefined) body.temperature = req.temperature;
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 60000);
-      if (req.signal) {
-        req.signal.addEventListener('abort', () => controller.abort());
-      }
-
-      const resp = await this.fetchFn('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': key,
-          'anthropic-version': '2023-06-01',
+      const resp = await fetchWithTimeout(
+        this.fetchFn,
+        `${BASE_URL}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': key.data,
+            'anthropic-version': '2023-06-01',
+          },
+          body: JSON.stringify(body),
+          signal: req.signal,
         },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
+        CLOUD_TIMEOUT_MS,
+      );
 
       if (!resp.ok) {
-        let code: 'PROVIDER_AUTH' | 'RATE_LIMITED' | 'PROVIDER_UNAVAILABLE' =
-          'PROVIDER_UNAVAILABLE';
-        if (resp.status === 401 || resp.status === 403) code = 'PROVIDER_AUTH';
-        else if (resp.status === 429) code = 'RATE_LIMITED';
-        return {
-          ok: false,
-          error: {
-            code,
-            message: `Claude error: ${resp.status} ${resp.statusText}`,
-          },
-        };
+        return { ok: false, error: mapHttpError(resp.status, resp.statusText, 'Claude') };
       }
 
       const data = (await resp.json()) as {
@@ -105,13 +114,11 @@ export class ClaudeProvider implements AiProvider {
         usage?: { input_tokens?: number; output_tokens?: number };
       };
 
-      const text = data.content?.find((c) => c.type === 'text')?.text || '';
-
       return {
         ok: true,
         data: {
-          text,
-          model,
+          text: data.content?.find((part) => part.type === 'text')?.text ?? '',
+          model: modelResult.data,
           usage: {
             inputTokens: data.usage?.input_tokens,
             outputTokens: data.usage?.output_tokens,
@@ -119,17 +126,7 @@ export class ClaudeProvider implements AiProvider {
         },
       };
     } catch (err: unknown) {
-      const errorObj = err as { name?: string; message?: string };
-      if (errorObj.name === 'AbortError') {
-        return {
-          ok: false,
-          error: { code: 'NETWORK', message: 'Claude request timed out' },
-        };
-      }
-      return {
-        ok: false,
-        error: { code: 'NETWORK', message: errorObj.message || 'Unknown network error' },
-      };
+      return { ok: false, error: mapThrownError(err, 'Claude') };
     }
   }
 }

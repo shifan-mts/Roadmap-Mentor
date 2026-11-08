@@ -6,6 +6,18 @@ import type {
   Result,
   SettingsRepo,
 } from '@rm/contracts';
+import {
+  OLLAMA_PROBE_TIMEOUT_MS,
+  OLLAMA_TIMEOUT_MS,
+  fetchWithTimeout,
+  mapHttpError,
+  mapThrownError,
+  resolveModel,
+} from './shared';
+
+interface OllamaModelsResponse {
+  models?: Array<{ name?: string }>;
+}
 
 export class OllamaProvider implements AiProvider {
   readonly id: ProviderId = 'ollama';
@@ -19,23 +31,35 @@ export class OllamaProvider implements AiProvider {
     return true;
   }
 
-  async listModels(): Promise<string[]> {
+  async probe(): Promise<{ reachable: boolean; models: string[] }> {
     const { ollamaUrl } = this.settings.get();
     try {
-      const resp = await this.fetchFn(`${ollamaUrl}/api/tags`);
-      if (!resp.ok) return [];
-      const data = (await resp.json()) as { models?: Array<{ name?: string }> };
-      return (data.models ?? [])
-        .map((m) => m.name)
+      const resp = await fetchWithTimeout(
+        this.fetchFn,
+        `${ollamaUrl}/api/tags`,
+        {},
+        OLLAMA_PROBE_TIMEOUT_MS,
+      );
+      if (!resp.ok) return { reachable: false, models: [] };
+      const data = (await resp.json()) as OllamaModelsResponse;
+      const models = (data.models ?? [])
+        .map((model) => model.name)
         .filter((name): name is string => typeof name === 'string');
+      return { reachable: true, models };
     } catch {
-      return [];
+      return { reachable: false, models: [] };
     }
+  }
+
+  async listModels(): Promise<string[]> {
+    return (await this.probe()).models;
   }
 
   async complete(req: CompletionRequest): Promise<Result<CompletionResult>> {
     const { ollamaUrl, models } = this.settings.get();
-    const model = models.ollama || 'llama3';
+    const modelResult = await resolveModel('Ollama', models.ollama, () => this.listModels());
+    if (!modelResult.ok) return { ok: false, error: modelResult.error };
+    const model = modelResult.data;
 
     const body: Record<string, unknown> = {
       model,
@@ -46,34 +70,23 @@ export class OllamaProvider implements AiProvider {
       },
     };
 
-    if (req.json) {
-      body.format = 'json';
-    }
+    if (req.json) body.format = 'json';
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 120000); // Ollama 120s
-      if (req.signal) {
-        req.signal.addEventListener('abort', () => controller.abort());
-      }
-
-      const resp = await this.fetchFn(`${ollamaUrl}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
+      const resp = await fetchWithTimeout(
+        this.fetchFn,
+        `${ollamaUrl}/api/chat`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: req.signal,
+        },
+        OLLAMA_TIMEOUT_MS,
+      );
 
       if (!resp.ok) {
-        return {
-          ok: false,
-          error: {
-            code: resp.status === 429 ? 'RATE_LIMITED' : 'PROVIDER_UNAVAILABLE',
-            message: `Ollama error: ${resp.status} ${resp.statusText}`,
-          },
-        };
+        return { ok: false, error: mapHttpError(resp.status, resp.statusText, 'Ollama') };
       }
 
       const data = (await resp.json()) as {
@@ -82,12 +95,10 @@ export class OllamaProvider implements AiProvider {
         eval_count?: number;
       };
 
-      const text = data.message?.content ?? '';
-
       return {
         ok: true,
         data: {
-          text,
+          text: data.message?.content ?? '',
           model,
           usage: {
             inputTokens: data.prompt_eval_count,
@@ -96,17 +107,7 @@ export class OllamaProvider implements AiProvider {
         },
       };
     } catch (err: unknown) {
-      const errorObj = err as { name?: string; message?: string };
-      if (errorObj.name === 'AbortError') {
-        return {
-          ok: false,
-          error: { code: 'NETWORK', message: 'Ollama request timed out' },
-        };
-      }
-      return {
-        ok: false,
-        error: { code: 'NETWORK', message: errorObj.message || 'Unknown network error' },
-      };
+      return { ok: false, error: mapThrownError(err, 'Ollama') };
     }
   }
 }

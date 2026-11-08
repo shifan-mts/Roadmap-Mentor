@@ -7,6 +7,14 @@ import type {
   SecretStore,
   SettingsRepo,
 } from '@rm/contracts';
+import {
+  CLOUD_TIMEOUT_MS,
+  fetchWithTimeout,
+  mapHttpError,
+  mapThrownError,
+  readApiKey,
+  resolveModel,
+} from './shared';
 
 export class OpenAIProvider implements AiProvider {
   readonly id: ProviderId = 'openai';
@@ -18,21 +26,24 @@ export class OpenAIProvider implements AiProvider {
   ) {}
 
   async isConfigured(): Promise<boolean> {
-    const key = await this.secretStore.get('apikey:openai');
-    return Boolean(key && key.trim().length > 0);
+    return (await readApiKey(this.secretStore, 'apikey:openai', 'OpenAI')).ok;
   }
 
   async listModels(): Promise<string[]> {
-    const key = await this.secretStore.get('apikey:openai');
-    if (!key) return [];
+    const key = await readApiKey(this.secretStore, 'apikey:openai', 'OpenAI');
+    if (!key.ok) return [];
+
     try {
-      const resp = await this.fetchFn('https://api.openai.com/v1/models', {
-        headers: { Authorization: `Bearer ${key}` },
-      });
+      const resp = await fetchWithTimeout(
+        this.fetchFn,
+        'https://api.openai.com/v1/models',
+        { headers: { Authorization: `Bearer ${key.data}` } },
+        CLOUD_TIMEOUT_MS,
+      );
       if (!resp.ok) return [];
       const data = (await resp.json()) as { data?: Array<{ id?: string }> };
-      return (data.data || [])
-        .map((m) => m.id)
+      return (data.data ?? [])
+        .map((model) => model.id)
         .filter((id): id is string => typeof id === 'string');
     } catch {
       return [];
@@ -40,65 +51,40 @@ export class OpenAIProvider implements AiProvider {
   }
 
   async complete(req: CompletionRequest): Promise<Result<CompletionResult>> {
-    const key = await this.secretStore.get('apikey:openai');
-    if (!key) {
-      return {
-        ok: false,
-        error: { code: 'PROVIDER_AUTH', message: 'OpenAI API key not configured' },
-      };
-    }
+    const key = await readApiKey(this.secretStore, 'apikey:openai', 'OpenAI');
+    if (!key.ok) return { ok: false, error: key.error };
 
     const { models } = this.settings.get();
-    const model = models.openai || 'gpt-4o';
+    const modelResult = await resolveModel('OpenAI', models.openai, () => this.listModels());
+    if (!modelResult.ok) return { ok: false, error: modelResult.error };
 
     const body: Record<string, unknown> = {
-      model,
+      model: modelResult.data,
       messages: req.messages,
     };
 
-    if (req.temperature !== undefined) {
-      body.temperature = req.temperature;
-    }
-
-    if (req.maxTokens !== undefined) {
-      body.max_tokens = req.maxTokens;
-    }
-
-    if (req.json) {
-      body.response_format = { type: 'json_object' };
-    }
+    if (req.temperature !== undefined) body.temperature = req.temperature;
+    if (req.maxTokens !== undefined) body.max_tokens = req.maxTokens;
+    if (req.json) body.response_format = { type: 'json_object' };
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 60000);
-      if (req.signal) {
-        req.signal.addEventListener('abort', () => controller.abort());
-      }
-
-      const resp = await this.fetchFn('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${key}`,
+      const resp = await fetchWithTimeout(
+        this.fetchFn,
+        'https://api.openai.com/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${key.data}`,
+          },
+          body: JSON.stringify(body),
+          signal: req.signal,
         },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
+        CLOUD_TIMEOUT_MS,
+      );
 
       if (!resp.ok) {
-        let code: 'PROVIDER_AUTH' | 'RATE_LIMITED' | 'PROVIDER_UNAVAILABLE' =
-          'PROVIDER_UNAVAILABLE';
-        if (resp.status === 401 || resp.status === 403) code = 'PROVIDER_AUTH';
-        else if (resp.status === 429) code = 'RATE_LIMITED';
-        return {
-          ok: false,
-          error: {
-            code,
-            message: `OpenAI error: ${resp.status} ${resp.statusText}`,
-          },
-        };
+        return { ok: false, error: mapHttpError(resp.status, resp.statusText, 'OpenAI') };
       }
 
       const data = (await resp.json()) as {
@@ -106,13 +92,11 @@ export class OpenAIProvider implements AiProvider {
         usage?: { prompt_tokens?: number; completion_tokens?: number };
       };
 
-      const text = data.choices?.[0]?.message?.content || '';
-
       return {
         ok: true,
         data: {
-          text,
-          model,
+          text: data.choices?.[0]?.message?.content ?? '',
+          model: modelResult.data,
           usage: {
             inputTokens: data.usage?.prompt_tokens,
             outputTokens: data.usage?.completion_tokens,
@@ -120,17 +104,7 @@ export class OpenAIProvider implements AiProvider {
         },
       };
     } catch (err: unknown) {
-      const errorObj = err as { name?: string; message?: string };
-      if (errorObj.name === 'AbortError') {
-        return {
-          ok: false,
-          error: { code: 'NETWORK', message: 'OpenAI request timed out' },
-        };
-      }
-      return {
-        ok: false,
-        error: { code: 'NETWORK', message: errorObj.message || 'Unknown network error' },
-      };
+      return { ok: false, error: mapThrownError(err, 'OpenAI') };
     }
   }
 }
