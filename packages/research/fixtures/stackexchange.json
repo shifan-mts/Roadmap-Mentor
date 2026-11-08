@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "question_id": 12345,
+      "title": "How to use React hooks effectively?",
+      "link": "https://stackoverflow.com/questions/12345/react-hooks",
+      "body": "<p>This is a detailed explanation of <b>React hooks</b> and how to manage state.</p>",
+      "score": 42,
+      "is_answered": true,
+      "creation_date": 1700000000
+    }
+  ],
+  "quota_remaining": 9999
+}

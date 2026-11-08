@@ -1,0 +1,12 @@
+{
+  "hits": [
+    {
+      "objectID": "98765",
+      "title": "Show HN: A new tool for state management",
+      "url": "https://news.ycombinator.com/item?id=98765",
+      "comment_text": "State management in modern frontend apps is getting simpler with React hooks.",
+      "points": 120,
+      "created_at": "2026-11-01T12:00:00.000Z"
+    }
+  ]
+}
