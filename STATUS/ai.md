@@ -1,12 +1,16 @@
 # STATUS ai
-Updated: 2026-11-08 13:30
+Updated: 2026-11-09 00:13
 ## Done
-- Sprint 0: package scaffolds for ai and research created by the manager.
+- C1/C2: hardened providers/registry, no hard-coded models, error mapping, keyring-aware status (4e29b58).
+- C3/C4: hardened Stack Exchange/HN adapters, deterministic ranking, 24h cache, 8s timeouts (3ef3805).
+- C5: deterministic budgeted mentor context with source/history/memory trimming (4ff07d4).
+- C6: validator, one repair retry, plain-text fallback, citation filtering, persistence (9b87c64).
+- C7: prompt-injection/schema/mutation safety evals (6755efd); AI 72 tests, research 26.
+- C8: public indexes and READMEs polished; `pnpm verify` passes across the worktree.
 ## In progress
 - none
 ## Next
-- C1 provider adapters, C2 registry, C3 research adapters, C4 ranker/cache/service
-- C5 prompts/context, C6 MentorService, C7 safety evals, C8 polish
+- none; C1-C8 complete and ready for manager merge.
 ## Blockers / change requests
 - none
 ## Dependencies added

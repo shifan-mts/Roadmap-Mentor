@@ -1,11 +1,13 @@
 # @rm/research
 
-Source adapters (Stack Exchange, Hacker News), normalizer, ranker, cache and
-`ResearchService`. Reddit is a post-release backlog item.
+Stack Exchange and Hacker News adapters, normalization, ranking and a 24h cache.
+Reddit is a post-release backlog item.
 
 ## Public API
 
-- `createResearchService(...)` (implemented in Sprint 1).
+- `StackExchangeAdapter`, `HackerNewsAdapter`.
+- `createResearchService({ adapters, cache, clock })` with per-adapter timeouts.
+- `StandardResearchService`.
 
 ## Test
 
