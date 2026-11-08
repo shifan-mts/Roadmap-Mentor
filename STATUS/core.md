@@ -1,5 +1,5 @@
 # STATUS core
-Updated: 2026-11-08 14:11
+Updated: 2026-11-08 14:14
 ## Done
 - Sprint 0: package scaffold created by the manager.
 - A1: line-oriented roadmap parser, frontmatter validation, estimate parser; valid-small, valid-30day and 10 invalid fixtures; 57 tests, 96% line coverage.
@@ -11,13 +11,22 @@ Updated: 2026-11-08 14:11
 - A7: progress overview/series with streak, behind-by, milestones, daily/weekly points; 12 tests, 100% lines.
 - A8: report build/render (md/json/compact), export file/all, backup; snapshots + 16 tests.
 - A9: Report/Mentor/Settings/SourceCache repos, adjustments + memory versioning; 15 tests.
+- A10: `createCore`, public `index.ts`, README, full end-to-end integration test. All A1-A10 done; 160 tests, 98.36% lines.
 ## In progress
 - none
 ## Next
-- A10 composition, README, full verify
-- A6 journal, A7 progress, A8 reports, A9 repositories, A10 composition
+- none; waiting for manager merge and next brief
 ## Blockers / change requests
 - Manager: `pnpm-workspace.yaml` now sets `allowBuilds.better-sqlite3: true` so pnpm 11 installs the native module. Please keep this when merging.
+
+### CR-core-1: sync `ReportService.backup` signature
+- Blocked: no
+- Need: optionally change `ReportService.backup` to return `Promise<Result<{ path: string }>>` in contracts.
+- Why: `better-sqlite3` `db.backup()` is async, but the frozen contract is sync; core currently uses SQLite `VACUUM INTO` (an online backup) to keep the sync signature. Everything else follows the contract.
 ## Dependencies added
 - better-sqlite3, yaml, zod: parser and SQLite persistence.
 - @types/better-sqlite3, @vitest/coverage-v8 (dev): types and coverage acceptance checks.
+
+## Notes
+- Custom task keys use `C-<id>` per the brief.
+- `progress` metrics count roadmap tasks only; custom tasks still appear in today/overdue views.
