@@ -1,5 +1,5 @@
 import type { ResearchQuery, Source, SourceAdapter, SettingsRepo } from '@rm/contracts';
-import { truncateExcerpt } from '../normalize';
+import { stripHtml, truncateExcerpt } from '../normalize';
 
 export class HackerNewsAdapter implements SourceAdapter {
   readonly id = 'hackernews';
@@ -10,8 +10,8 @@ export class HackerNewsAdapter implements SourceAdapter {
   ) {}
 
   enabled(): boolean {
-    const s = this.settings.get();
-    return s.research.enabled && s.research.hackernews;
+    const settings = this.settings.get();
+    return settings.research.enabled && settings.research.hackernews;
   }
 
   async search(q: ResearchQuery, signal?: AbortSignal): Promise<Source[]> {
@@ -39,27 +39,25 @@ export class HackerNewsAdapter implements SourceAdapter {
       }>;
     };
 
-    const hits = data.hits || [];
-    return hits.map((hit, idx) => {
-      const title = hit.title || hit.story_title || 'Hacker News Discussion';
+    return (data.hits ?? []).map((hit, index) => {
+      const title = hit.title ?? hit.story_title ?? 'Hacker News Discussion';
       const link =
-        hit.url || hit.story_url || `https://news.ycombinator.com/item?id=${hit.objectID}`;
-      const text = hit.comment_text || hit.title || '';
-      const createdAt = hit.created_at ? hit.created_at.split('T')[0] : undefined;
+        hit.url ??
+        hit.story_url ??
+        (hit.objectID
+          ? `https://news.ycombinator.com/item?id=${hit.objectID}`
+          : 'https://news.ycombinator.com');
+      const text = hit.comment_text ?? hit.title ?? '';
 
       return {
-        id: `HN-${hit.objectID || idx}`,
+        id: `HN-${hit.objectID ?? index}`,
         url: link,
-        title: stripHtmlTags(title),
+        title: stripHtml(title),
         site: 'hackernews' as const,
         excerpt: truncateExcerpt(text),
         score: hit.points,
-        createdAt,
+        createdAt: hit.created_at?.split('T')[0],
       };
     });
   }
-}
-
-function stripHtmlTags(str: string): string {
-  return str.replace(/<[^>]*>/g, '').trim();
 }

@@ -1,5 +1,5 @@
 import type { ResearchQuery, Source, SourceAdapter, SettingsRepo } from '@rm/contracts';
-import { truncateExcerpt } from '../normalize';
+import { stripHtml, truncateExcerpt } from '../normalize';
 
 export class StackExchangeAdapter implements SourceAdapter {
   readonly id = 'stackexchange';
@@ -10,8 +10,8 @@ export class StackExchangeAdapter implements SourceAdapter {
   ) {}
 
   enabled(): boolean {
-    const s = this.settings.get();
-    return s.research.enabled && s.research.stackexchange;
+    const settings = this.settings.get();
+    return settings.research.enabled && settings.research.stackexchange;
   }
 
   async search(q: ResearchQuery, signal?: AbortSignal): Promise<Source[]> {
@@ -40,13 +40,19 @@ export class StackExchangeAdapter implements SourceAdapter {
       backoff?: number;
     };
 
-    const items = data.items || [];
-    return items.map((item, idx) => ({
-      id: `SE-${item.question_id || idx}`,
-      url: item.link || 'https://stackoverflow.com',
-      title: stripHtmlTags(item.title || 'Stack Overflow Question'),
+    if (data.backoff) {
+      throw new Error(`StackExchange requested a ${data.backoff}s backoff`);
+    }
+    if (data.quota_remaining === 0) {
+      throw new Error('StackExchange quota exhausted');
+    }
+
+    return (data.items ?? []).map((item, index) => ({
+      id: `SE-${item.question_id ?? index}`,
+      url: item.link ?? `https://stackoverflow.com/questions/${item.question_id ?? ''}`,
+      title: stripHtml(item.title ?? 'Stack Overflow Question'),
       site: 'stackoverflow' as const,
-      excerpt: truncateExcerpt(item.body || ''),
+      excerpt: truncateExcerpt(item.body ?? ''),
       score: item.score,
       answered: item.is_answered,
       createdAt: item.creation_date
@@ -54,8 +60,4 @@ export class StackExchangeAdapter implements SourceAdapter {
         : undefined,
     }));
   }
-}
-
-function stripHtmlTags(str: string): string {
-  return str.replace(/<[^>]*>/g, '').trim();
 }

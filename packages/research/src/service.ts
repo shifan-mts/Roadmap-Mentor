@@ -1,4 +1,5 @@
 import type {
+  Clock,
   ResearchQuery,
   ResearchService,
   Source,
@@ -7,70 +8,100 @@ import type {
 } from '@rm/contracts';
 import { rankAndFilterSources } from './rank';
 
+const ADAPTER_TIMEOUT_MS = 8_000;
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface AdapterResult {
+  adapterId: string;
+  sources: Source[];
+  error: string | null;
+}
+
+async function runAdapter(adapter: SourceAdapter, q: ResearchQuery): Promise<AdapterResult> {
+  const controller = new AbortController();
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timeoutId = setTimeout(() => {
+      controller.abort();
+      reject(new Error(`timed out after ${ADAPTER_TIMEOUT_MS}ms`));
+    }, ADAPTER_TIMEOUT_MS);
+  });
+
+  try {
+    const sources = await Promise.race([adapter.search(q, controller.signal), timeout]);
+    return { adapterId: adapter.id, sources, error: null };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Unknown adapter error';
+    return { adapterId: adapter.id, sources: [], error: message };
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
+function cacheKey(q: ResearchQuery, maxResults: number): string {
+  return JSON.stringify({
+    topic: q.topic,
+    keywords: [...q.keywords].sort(),
+    struggle: q.struggle,
+    maxResults,
+  });
+}
+
+export interface ResearchServiceDeps {
+  adapters: SourceAdapter[];
+  cache: SourceCacheRepo;
+  clock: Clock;
+  fetch?: typeof globalThis.fetch;
+}
+
 export class StandardResearchService implements ResearchService {
   constructor(
     private adapters: SourceAdapter[],
     private cacheRepo: SourceCacheRepo,
+    private clock: Clock,
   ) {}
 
   async gather(q: ResearchQuery): Promise<{ sources: Source[]; warnings: string[] }> {
     const maxResults = q.maxResults ?? 5;
-    const cacheKey = JSON.stringify({
-      topic: q.topic,
-      keywords: q.keywords,
-      struggle: q.struggle,
-      maxResults,
-    });
-    const TTL_24H = 24 * 60 * 60 * 1000;
+    const key = cacheKey(q, maxResults);
 
-    // Check cache first
-    const cached = this.cacheRepo.get(cacheKey, TTL_24H);
-    if (cached) {
-      return { sources: cached, warnings: [] };
+    try {
+      const cached = this.cacheRepo.get(key, CACHE_TTL_MS);
+      if (cached) return { sources: cached, warnings: [] };
+    } catch {
+      // A cache failure must not block a fresh research run.
     }
 
-    const enabledAdapters = this.adapters.filter((a) => a.enabled());
-    if (enabledAdapters.length === 0) {
+    const enabled = this.adapters.filter((adapter) => adapter.enabled());
+    if (enabled.length === 0) {
       return { sources: [], warnings: ['No research adapters enabled'] };
     }
 
     const warnings: string[] = [];
     const allSources: Source[] = [];
+    const results = await Promise.all(enabled.map((adapter) => runAdapter(adapter, q)));
 
-    // Run adapters in parallel with an 8s timeout each
-    const promises = enabledAdapters.map(async (adapter) => {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-      try {
-        const sources = await adapter.search(q, controller.signal);
-        clearTimeout(timeoutId);
-        return { adapterId: adapter.id, sources, error: null };
-      } catch (err: unknown) {
-        clearTimeout(timeoutId);
-        const errorObj = err as { message?: string };
-        return {
-          adapterId: adapter.id,
-          sources: [],
-          error: errorObj.message || 'Unknown adapter error',
-        };
-      }
-    });
-
-    const results = await Promise.all(promises);
-
-    for (const res of results) {
-      if (res.error) {
-        warnings.push(`Adapter ${res.adapterId} failed: ${res.error}`);
+    for (const result of results) {
+      if (result.error) {
+        warnings.push(`Adapter ${result.adapterId} failed: ${result.error}`);
       } else {
-        allSources.push(...res.sources);
+        allSources.push(...result.sources);
       }
     }
 
-    const ranked = rankAndFilterSources(allSources, q, maxResults);
+    const ranked = rankAndFilterSources(allSources, q, maxResults, this.clock.now());
 
-    // Save to cache
-    this.cacheRepo.put(cacheKey, ranked);
+    try {
+      this.cacheRepo.put(key, ranked);
+    } catch {
+      // Cache writes are best effort; the caller still gets fresh sources.
+    }
 
     return { sources: ranked, warnings };
   }
+}
+
+export function createResearchService(deps: ResearchServiceDeps): ResearchService {
+  return new StandardResearchService(deps.adapters, deps.cache, deps.clock);
 }
