@@ -1,5 +1,5 @@
 # STATUS ai
-Updated: 2026-11-09 00:13
+Updated: 2026-11-09 00:22
 ## Done
 - C1/C2: hardened providers/registry, no hard-coded models, error mapping, keyring-aware status (4e29b58).
 - C3/C4: hardened Stack Exchange/HN adapters, deterministic ranking, 24h cache, 8s timeouts (3ef3805).
@@ -10,7 +10,7 @@ Updated: 2026-11-09 00:13
 ## In progress
 - none
 ## Next
-- none; C1-C8 complete and ready for manager merge.
+- none; C1-C8 complete and merged into `main` as `b8c25c9` (main `pnpm verify` green).
 ## Blockers / change requests
 - none
 ## Dependencies added
