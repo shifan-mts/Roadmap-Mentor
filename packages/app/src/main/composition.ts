@@ -41,6 +41,7 @@ export function compose(deps: CompositionDeps): AppServices {
     dbPath: join(dataDir, 'app.db'),
     clock,
   });
+  process.stdout.write(`[roadmap-mentor] sqlite ready: ${join(dataDir, 'app.db')}\n`);
 
   const storage: SafeStorageLike = deps.safeStorage ?? safeStorage;
   const secretStore = new FileSecretStore(storage, dataDir);

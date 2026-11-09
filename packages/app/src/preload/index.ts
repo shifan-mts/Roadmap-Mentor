@@ -1,19 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AppApi } from '@rm/contracts';
 
-const _CHANNELS = {
-  roadmap: ['validate', 'import', 'list', 'get', 'archive', 'shiftSchedule'],
-  tasks: ['today', 'forDay', 'setStatus', 'override', 'addCustom'],
-  journal: ['save', 'get', 'list'],
-  progress: ['overview', 'series'],
-  reports: ['build', 'render', 'list', 'exportToFolder', 'exportAll', 'backup'],
-  mentor: ['preview', 'run', 'get', 'history', 'decide'],
-  'mentor:memory': ['get', 'save'],
-  settings: ['get', 'patch', 'setApiKey', 'clearApiKey', 'providerStatus', 'listModels'],
-  system: ['pickMarkdownFile', 'openExternal', 'revealInFolder', 'appInfo'],
-} as const;
-
-type Channel = `${keyof typeof _CHANNELS}:${(typeof _CHANNELS)[keyof typeof _CHANNELS][number]}`;
+import type { Channel } from '../shared/channels';
 
 function invoke<Args extends unknown[]>(channel: Channel, ...args: Args): Promise<unknown> {
   return ipcRenderer.invoke(channel, ...args);
@@ -67,7 +55,8 @@ const api = {
       invoke('mentor:decide', adjustmentId, decision),
     memory: {
       get: (roadmapId: string) => invoke('mentor:memory:get' as Channel, roadmapId),
-      save: (input: unknown) => invoke('mentor:memory:save' as Channel, input),
+      save: (roadmapId: string, summaryMd: string) =>
+        invoke('mentor:memory:save' as Channel, roadmapId, summaryMd),
     },
   },
   settings: {

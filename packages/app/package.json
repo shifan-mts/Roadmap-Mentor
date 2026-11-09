@@ -17,7 +17,7 @@
     "test": "vitest run",
     "build:main": "tsup",
     "dev": "pnpm run build:main && (pnpm --filter @rm/ui dev -- --port 5173 & VITE_DEV_SERVER_URL=http://localhost:5173 electron dist/main/index.cjs)",
-    "build": "pnpm --filter @rm/ui build && pnpm run build:main",
+    "build": "pnpm --filter @rm/ui run build -- --base ./ && pnpm run build:main && node scripts/copy-renderer.mjs",
     "pack": "electron-builder --dir",
     "dist": "electron-builder"
   },
@@ -26,7 +26,8 @@
     "@rm/contracts": "workspace:*",
     "@rm/core": "workspace:*",
     "@rm/research": "workspace:*",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "better-sqlite3": "^13.0.3"
   },
   "devDependencies": {
     "electron": "^45.2.3",

@@ -12,13 +12,17 @@ const MentorRunInputSchema = z.object({
   withResearch: z.boolean().optional(),
 });
 const DecisionSchema = z.enum(['accepted', 'rejected']);
-const MemorySaveSchema = z.object({
-  roadmapId: z.string().min(1),
-  asOfDate: z.string().min(1),
-  summaryMd: z.string().min(1),
-});
+const MemoryTextSchema = z.string().min(1);
 
-export function makeMentorHandlers(core: Core, mentor: MentorService) {
+function localToday(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function makeMentorHandlers(
+  core: Core,
+  mentor: MentorService,
+  today: () => string = localToday,
+) {
   return {
     preview: wrapHandler(async (input: unknown) => {
       const parsed = validateInput(MentorRunInputSchema, input);
@@ -59,13 +63,15 @@ export function makeMentorHandlers(core: Core, mentor: MentorService) {
         const mem = core.repos.mentor.latestMemory(idInput.data);
         return { ok: true, data: mem ?? null };
       }),
-      save: wrapHandler(async (input: unknown) => {
-        const parsed = validateInput(MemorySaveSchema, input);
-        if (!parsed.ok) return parsed;
+      save: wrapHandler(async (roadmapId: unknown, summaryMd: unknown) => {
+        const idInput = validateInput(IdSchema, roadmapId);
+        if (!idInput.ok) return idInput;
+        const textInput = validateInput(MemoryTextSchema, summaryMd);
+        if (!textInput.ok) return textInput;
         const mem = core.repos.mentor.saveMemory({
-          roadmapId: parsed.data.roadmapId,
-          asOfDate: parsed.data.asOfDate,
-          summaryMd: parsed.data.summaryMd,
+          roadmapId: idInput.data,
+          asOfDate: today(),
+          summaryMd: textInput.data,
         });
         return { ok: true, data: mem };
       }),

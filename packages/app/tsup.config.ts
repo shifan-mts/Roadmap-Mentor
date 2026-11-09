@@ -5,7 +5,8 @@ export default defineConfig({
   outDir: 'dist',
   format: ['cjs'],
   target: 'node22',
-  external: ['electron', 'zod'],
+  external: ['electron', 'zod', 'better-sqlite3'],
+  noExternal: ['@rm/contracts', '@rm/core', '@rm/ai', '@rm/research'],
   clean: true,
   shims: true,
 });

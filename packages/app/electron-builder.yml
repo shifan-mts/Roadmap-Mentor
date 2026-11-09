@@ -1,6 +1,8 @@
 productName: Roadmap Mentor
 appId: com.roadmapmentor.app
 executableName: roadmap-mentor
+extraMetadata:
+  name: roadmap-mentor
 directories:
   output: release
   buildResources: build
