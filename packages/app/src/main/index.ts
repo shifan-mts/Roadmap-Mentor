@@ -1,5 +1,6 @@
 import { app, BrowserWindow, shell } from 'electron';
 import { join } from 'node:path';
+import { registerIpc } from './ipc/register';
 
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
 
@@ -24,10 +25,6 @@ function createWindow(): BrowserWindow {
     void win.loadFile(join(__dirname, '../renderer/index.html'));
   }
 
-  win.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith('http://localhost')) event.preventDefault();
-  });
-
   return win;
 }
 
@@ -43,6 +40,7 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    registerIpc();
     createWindow();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

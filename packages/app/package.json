@@ -20,6 +20,7 @@
     "@rm/research": "workspace:*"
   },
   "devDependencies": {
-    "electron": "^45.2.3"
+    "electron": "^45.2.3",
+    "zod": "^3.25.76"
   }
 }
