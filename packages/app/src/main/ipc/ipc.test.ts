@@ -133,4 +133,44 @@ describe('ipc handlers', () => {
     const run = await mentor.run({ roadmapId: 'small-roadmap', date: '2026-11-09' });
     expect(run.ok).toBe(true);
   });
+
+  it('report dialog handlers use fake dialogs', async () => {
+    const roadmap = makeRoadmapHandlers(core);
+    await roadmap.import(FIXTURE);
+
+    const dialogs = {
+      pickMarkdownFile: async () => null,
+      pickFolder: async () => ({ path: '/tmp/export' }),
+      saveFile: async () => ({ path: '/tmp/backup.db' }),
+      revealInFolder: async () => {},
+    } as Dialogs;
+    const reports = makeReportHandlers(core, dialogs);
+
+    const exported = await reports.exportToFolder('small-roadmap', '2026-11-09', 'markdown');
+    expect(exported.ok).toBe(true);
+
+    const exportedAll = await reports.exportAll('small-roadmap');
+    expect(exportedAll.ok).toBe(true);
+
+    const backed = await reports.backup();
+    expect(backed.ok).toBe(true);
+  });
+
+  it('cancelled dialogs return null data', async () => {
+    const dialogs = {
+      pickMarkdownFile: async () => null,
+      pickFolder: async () => null,
+      saveFile: async () => null,
+      revealInFolder: async () => {},
+    } as Dialogs;
+    const reports = makeReportHandlers(core, dialogs);
+
+    const exported = await reports.exportToFolder('small-roadmap', '2026-11-09', 'markdown');
+    expect(exported.ok).toBe(true);
+    if (exported.ok) expect(exported.data).toBeNull();
+
+    const backed = await reports.backup();
+    expect(backed.ok).toBe(true);
+    if (backed.ok) expect(backed.data).toBeNull();
+  });
 });
