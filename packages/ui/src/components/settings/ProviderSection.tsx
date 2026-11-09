@@ -177,8 +177,12 @@ export function ProviderSection({ settings, secretAvailable, commit }: ProviderS
         ) : null}
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => void testConnection()}>
-            Test connection
+          <Button
+            variant="outline"
+            onClick={() => void testConnection()}
+            disabled={status.isFetching}
+          >
+            {status.isFetching ? 'Testing…' : 'Test connection'}
           </Button>
           {status.data ? (
             <span className="text-[11px] text-fg-muted">

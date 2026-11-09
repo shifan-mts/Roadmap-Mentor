@@ -75,7 +75,14 @@ export function PreferencesSection({ settings, commit, onThemeChange }: Preferen
               className="w-32"
               defaultValue={reminder.time}
               disabled={!reminder.enabled}
-              onBlur={(event) => commit({ reminder: { ...reminder, time: event.target.value } })}
+              onBlur={(event) => {
+                const time = event.target.value;
+                if (!time) {
+                  event.target.value = reminder.time;
+                  return;
+                }
+                commit({ reminder: { ...reminder, time } });
+              }}
             />
           </Row>
           <Row
@@ -98,9 +105,14 @@ export function PreferencesSection({ settings, commit, onThemeChange }: Preferen
               className="w-32"
               defaultValue={reminder.eveningTime}
               disabled={!reminder.enabled || !reminder.eveningCheck}
-              onBlur={(event) =>
-                commit({ reminder: { ...reminder, eveningTime: event.target.value } })
-              }
+              onBlur={(event) => {
+                const eveningTime = event.target.value;
+                if (!eveningTime) {
+                  event.target.value = reminder.eveningTime;
+                  return;
+                }
+                commit({ reminder: { ...reminder, eveningTime } });
+              }}
             />
           </Row>
         </CardContent>

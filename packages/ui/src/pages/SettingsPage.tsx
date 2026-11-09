@@ -35,7 +35,7 @@ export function SettingsPage() {
     commit({ theme: next });
   }
 
-  const secretAvailable = info.data?.secretStoreAvailable ?? true;
+  const secretAvailable = info.data?.secretStoreAvailable ?? false;
 
   return (
     <>
