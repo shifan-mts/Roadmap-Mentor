@@ -21,9 +21,7 @@ Updated: 2026-11-09 14:05
 - Optional: add `scripts/tmux-agents.sh`.
 ## Blockers / change requests
 ### CR-shell-1: document Linux install and sandbox notes
-- Blocked: D9 (documentation half)
-- Need: add `docs/INSTALL.md` (manager-owned) covering: AppImage needs `libfuse2` (`libfuse2t64` on Ubuntu 24.04); newer Ubuntu kernels restrict the SUID sandbox, so dev/AppImage launches need `--no-sandbox` (observed here: `chrome-sandbox` mode/owner error); tray needs an AppIndicator/StatusNotifier host.
-- Why: verified during D1/D9 but `docs/` is manager-owned.
+- Resolved: `docs/INSTALL.md` added (deb, AppImage/FUSE, `--no-sandbox`, AppIndicator, data/keyring notes).
 - `pnpm-workspace.yaml` `allowBuilds` needed `electron-winstaller: true` for `pnpm build`/`dist` to pass pnpm's build-script gate; reverted (root config, Manager-owned). Re-add if packaging via pnpm is needed.
 ## Verified (manager, 11-09)
 - `pnpm verify` green: app 33 tests (incl. channel coverage and memory contract), core 169, ai 72, research 26, ui 20, contracts 7.
