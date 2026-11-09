@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "description": "Local-first roadmap tracker with an AI mentor",
+  "author": "Roadmap Mentor <maintainer@roadmapmentor.local>",
+  "homepage": "https://roadmapmentor.local",
   "main": "./dist/main/index.cjs",
   "types": "./src/index.ts",
   "exports": {
@@ -14,18 +17,20 @@
     "test": "vitest run",
     "build:main": "tsup",
     "dev": "pnpm run build:main && (pnpm --filter @rm/ui dev -- --port 5173 & VITE_DEV_SERVER_URL=http://localhost:5173 electron dist/main/index.cjs)",
-    "build": "pnpm --filter @rm/ui build && pnpm run build:main"
+    "build": "pnpm --filter @rm/ui build && pnpm run build:main",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
   },
   "dependencies": {
     "@rm/ai": "workspace:*",
     "@rm/contracts": "workspace:*",
     "@rm/core": "workspace:*",
     "@rm/research": "workspace:*",
-    "better-sqlite3": "13.0.3",
     "zod": "^3.25.76"
   },
   "devDependencies": {
     "electron": "^45.2.3",
+    "electron-builder": "^26.18.0",
     "tsup": "^9.0.0"
   }
 }
