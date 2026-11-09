@@ -1,0 +1,19 @@
+productName: Roadmap Mentor
+appId: com.roadmapmentor.app
+executableName: roadmap-mentor
+extraMetadata:
+  name: roadmap-mentor
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - node_modules/**
+  - package.json
+npmRebuild: false
+linux:
+  target:
+    - deb
+    - AppImage
+  category: Office
+  maintainer: Roadmap Mentor <maintainer@roadmapmentor.local>
