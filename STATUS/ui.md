@@ -1,5 +1,5 @@
 # STATUS ui
-Updated: 2026-11-09 10:00
+Updated: 2026-11-09 11:35
 ## Done
 - Sprint 0: package scaffold created by the manager.
 - B1: Vite + React + Tailwind v4 + shadcn-style primitives, theme tokens (light/dark/system), app shell with sidebar, hash router with 7 routes, toast provider, Loading/EmptyState/ErrorState. `typecheck`, `test`, `build` and eslint pass.
@@ -11,6 +11,8 @@ Updated: 2026-11-09 10:00
 - B7: Mentor page — payload preview, confirm step for cloud providers, Source/Interpretation badges, degraded banner, external links via `system.openExternal`, accept/reject, add-as-task, memory editor. Two tests.
 - B8: Settings page completed this session — `SettingsPage` wires the three sections, `/settings` placeholder route replaced, page loads settings and applies the stored theme, write-only API key field, save/clear key, test connection, provider/model pickers, reminder/appearance/research/app behaviour cards, data folder + missing-keyring banner. Two new tests: stored key never renders and the draft clears after save; every patch payload only uses `AppSettings` keys with a full `reminder` object.
 - B9: Polish pass — README rewritten (15 lines: purpose, public API, test command), consistent auto-saving copy on Settings, no `console.log`, no unused exports, responsive shell down to ~900px.
+- B9 review caveats fixed: `secretAvailable` defaults to `false` until app info resolves; empty reminder/evening time inputs reset to the stored value instead of committing; "Test connection" is disabled (label "Testing…") while a check is in flight.
+- Merged into `main` as `18ad335`; `better-sqlite3: true` allowlist retained, lockfile regenerated, `pnpm verify` and `@rm/ui build` pass on merged `main`.
 ## Verified
 - `pnpm --filter @rm/ui test`: 11 files / 20 tests pass.
 - `pnpm verify` in this worktree: exit 0.
@@ -21,9 +23,7 @@ Updated: 2026-11-09 10:00
 - B1-B9 complete. Awaiting S2: swap `MockApi` for the real Electron bridge after the manager merges the shell branch. No UI code change expected beyond `window.api` being present.
 ## Blockers / change requests
 ### CR-ui-1: restore better-sqlite3 allowBuilds entry
-- Blocked: no
-- Need: re-add `better-sqlite3: true` under `allowBuilds` in `pnpm-workspace.yaml` on `agent/ui` / `main`. It is missing on this branch (present on `main`) but I must not edit manager-owned root config.
-- Why: without the build-script allowlist entry the native module may not build, which breaks `core` tests and the app at integration time.
+- Resolved during the `main` merge: `pnpm-workspace.yaml` keeps `better-sqlite3: true`.
 ## Dependencies added
 - react, react-dom, react-router-dom, @tanstack/react-query, recharts, lucide-react, clsx, tailwind-merge, class-variance-authority, @radix-ui/react-dialog, @radix-ui/react-switch (shadcn/ui stack; dialog + switch replace copied radix source).
 - Dev: vite ^7 (vitest 3 resolves vite 7), @vitejs/plugin-react ^5, tailwindcss + @tailwindcss/vite, jsdom, Testing Library (incl. user-event).
