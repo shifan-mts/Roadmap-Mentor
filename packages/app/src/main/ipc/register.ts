@@ -9,25 +9,25 @@ import { makeReportHandlers } from './reports';
 import { makeMentorHandlers } from './mentor';
 import { makeSettingsHandlers } from './settings';
 import { makeSystemHandlers } from './system';
+import type { AppServices } from '../composition';
 
 export interface RegisteredIpc {
   dispose(): void;
 }
 
-export function registerIpc(dataDir?: string): RegisteredIpc {
-  const dir = dataDir ?? defaultDataDir();
-  const services = compose({ dataDir: dir });
+export function registerIpc(services?: AppServices, dataDir?: string): RegisteredIpc {
+  const svc = services ?? compose({ dataDir: dataDir ?? defaultDataDir() });
   const dialogs = new ElectronDialogs();
 
-  const roadmap = makeRoadmapHandlers(services.core);
-  const tasks = makeTaskHandlers(services.core);
-  const journal = makeJournalHandlers(services.core);
-  const progress = makeProgressHandlers(services.core);
-  const reports = makeReportHandlers(services.core, dialogs);
-  const mentor = makeMentorHandlers(services.core, services.mentor);
+  const roadmap = makeRoadmapHandlers(svc.core);
+  const tasks = makeTaskHandlers(svc.core);
+  const journal = makeJournalHandlers(svc.core);
+  const progress = makeProgressHandlers(svc.core);
+  const reports = makeReportHandlers(svc.core, dialogs);
+  const mentor = makeMentorHandlers(svc.core, svc.mentor);
   const { memory, ...mentorFlat } = mentor;
-  const settings = makeSettingsHandlers(services.core, services.secretStore, services.registry);
-  const system = makeSystemHandlers(dialogs, () => services.secretStore.available());
+  const settings = makeSettingsHandlers(svc.core, svc.secretStore, svc.registry);
+  const system = makeSystemHandlers(dialogs, () => svc.secretStore.available());
 
   const groups: Record<string, Record<string, (...args: unknown[]) => unknown>> = {
     roadmap,
@@ -53,7 +53,7 @@ export function registerIpc(dataDir?: string): RegisteredIpc {
 
   return {
     dispose() {
-      services.close();
+      svc.close();
     },
   };
 }
