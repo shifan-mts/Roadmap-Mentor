@@ -9,6 +9,7 @@ import { MentorPage } from './pages/MentorPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { RoadmapsPage } from './pages/RoadmapsPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { TodayPage } from './pages/TodayPage';
 import { ThemeProvider } from './theme';
 
@@ -30,7 +31,7 @@ export function App() {
                 <Route path="/journal" element={<JournalPage />} />
                 <Route path="/mentor" element={<MentorPage />} />
                 <Route path="/history" element={<HistoryPage />} />
-                <Route path="/settings" element={<PlaceholderPage title="Settings" />} />
+                <Route path="/settings" element={<SettingsPage />} />
                 <Route path="*" element={<PlaceholderPage title="Not found" />} />
               </Routes>
             </AppShell>

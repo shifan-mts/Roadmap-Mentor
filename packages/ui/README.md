@@ -1,12 +1,15 @@
 # @rm/ui
 
-React interface. Talks to the backend only through the typed `AppApi` from
-`@rm/contracts`, with a `MockApi` fallback when `window.api` is absent.
+React interface for Roadmap Mentor. It talks to the backend only through the
+typed `AppApi` from `@rm/contracts`, and falls back to an in-memory `MockApi`
+when `window.api` (the Electron preload bridge) is absent.
 
 ## Public API
 
-- App shell and pages (implemented in Sprint 1).
+- `App` — providers, hash router and the seven pages
+- `ThemeProvider`, `useTheme` — light/dark/system theme
+- `UI_PACKAGE`
 
 ## Test
 
-`pnpm --filter @rm/ui test`
+`pnpm --filter @rm/ui test` (Vitest + Testing Library, no network)
