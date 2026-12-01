@@ -1,6 +1,6 @@
 import type { AppApi } from '@rm/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,5 +109,42 @@ describe('RoadmapsPage import', () => {
 
     expect(importSpy).toHaveBeenCalledWith('# Plan\n- [ ] one');
     expect(await screen.findByText(/Imported Test plan/)).toBeInTheDocument();
+  });
+
+  it('shows the saved shift amount after a user shifts the schedule', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Open' }));
+    await user.click(screen.getByRole('button', { name: 'Shift schedule' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Shift schedule' });
+    const fromDay = within(dialog).getByRole('spinbutton', { name: 'From day' });
+    await user.clear(fromDay);
+    await user.type(fromDay, '10');
+    const input = within(dialog).getByRole('spinbutton', { name: 'Days to shift' });
+    await user.clear(input);
+    await user.type(input, '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Shift schedule' }));
+
+    expect(await screen.findByText('Schedule changes')).toBeInTheDocument();
+    expect(screen.getByText('Day 10 onward')).toBeInTheDocument();
+    expect(screen.getByText('+2 days total')).toBeInTheDocument();
+  });
+
+  it('removes all shifts with the Remove all shifts button', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Open' }));
+    await user.click(screen.getByRole('button', { name: 'Shift schedule' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Shift schedule' });
+    await user.click(within(dialog).getByRole('button', { name: 'Shift schedule' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Remove all shifts' }));
+    await waitFor(() => expect(screen.queryByText('Schedule changes')).not.toBeInTheDocument());
+    expect(confirmSpy).toHaveBeenCalled();
+    confirmSpy.mockRestore();
   });
 });

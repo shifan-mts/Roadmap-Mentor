@@ -18,6 +18,9 @@ const FIXTURE = readFileSync(
   'utf8',
 );
 
+// Reports cannot be built for past dates, so use the real current day.
+const TODAY = new Date().toISOString().slice(0, 10);
+
 describe('ipc handlers', () => {
   let dir: string;
   let core: ReturnType<typeof createCore>;
@@ -46,6 +49,36 @@ describe('ipc handlers', () => {
     const tasks = makeTaskHandlers(core);
     const today = await tasks.today('small-roadmap');
     expect(today.ok).toBe(true);
+  });
+
+  it('shiftSchedule stores a shift that shifts returns', async () => {
+    const roadmap = makeRoadmapHandlers(core);
+    await roadmap.import(FIXTURE);
+
+    const shifted = await roadmap.shiftSchedule('small-roadmap', 2, 3);
+    expect(shifted.ok).toBe(true);
+
+    const listed = await roadmap.shifts('small-roadmap');
+    expect(listed.ok).toBe(true);
+    if (listed.ok) {
+      expect(listed.data).toEqual([{ fromDay: 2, days: 3, createdAt: expect.any(String) }]);
+    }
+  });
+
+  it('clearShifts removes recorded shifts', async () => {
+    const roadmap = makeRoadmapHandlers(core);
+    await roadmap.import(FIXTURE);
+
+    expect((await roadmap.shiftSchedule('small-roadmap', 2, 3)).ok).toBe(true);
+    expect((await roadmap.clearShifts('small-roadmap')).ok).toBe(true);
+
+    const listed = await roadmap.shifts('small-roadmap');
+    expect(listed.ok).toBe(true);
+    if (listed.ok) expect(listed.data).toEqual([]);
+
+    const invalid = await roadmap.clearShifts('');
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) expect(invalid.error.code).toBe('VALIDATION');
   });
 
   it('setStatus flips a task and invalid input returns VALIDATION', async () => {
@@ -77,7 +110,7 @@ describe('ipc handlers', () => {
       saveFile: async () => null,
       revealInFolder: async () => {},
     } as Dialogs);
-    const report = await reports.build('small-roadmap', '2026-11-09');
+    const report = await reports.build('small-roadmap', TODAY);
     expect(report.ok).toBe(true);
   });
 
@@ -146,7 +179,7 @@ describe('ipc handlers', () => {
     } as Dialogs;
     const reports = makeReportHandlers(core, dialogs);
 
-    const exported = await reports.exportToFolder('small-roadmap', '2026-11-09', 'markdown');
+    const exported = await reports.exportToFolder('small-roadmap', TODAY, 'markdown');
     expect(exported.ok).toBe(true);
 
     const exportedAll = await reports.exportAll('small-roadmap');
@@ -165,7 +198,7 @@ describe('ipc handlers', () => {
     } as Dialogs;
     const reports = makeReportHandlers(core, dialogs);
 
-    const exported = await reports.exportToFolder('small-roadmap', '2026-11-09', 'markdown');
+    const exported = await reports.exportToFolder('small-roadmap', TODAY, 'markdown');
     expect(exported.ok).toBe(true);
     if (exported.ok) expect(exported.data).toBeNull();
 

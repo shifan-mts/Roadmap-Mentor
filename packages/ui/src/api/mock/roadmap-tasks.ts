@@ -11,7 +11,7 @@ import type {
   TodayView,
 } from '@rm/contracts';
 
-import { addDays, diffDays } from '../../lib/dates';
+import { diffDays } from '../../lib/dates';
 import { allTaskViews, dateForDay, dayForDate, isHidden, taskView, type MockState } from './state';
 import { fail, ok } from './util';
 
@@ -102,14 +102,27 @@ export function createRoadmapApi(state: MockState): AppApi['roadmap'] {
       return ok({ ...parsed.summary, addedTasks: parsed.summary.totalTasks, archivedTasks: 0 });
     },
     async list() {
-      return ok([summaryOf(state)]);
+      return ok(state.deleted ? [] : [summaryOf(state)]);
     },
     async get(id) {
-      if (id !== state.meta.id) return fail('NOT_FOUND', `Unknown roadmap "${id}"`);
+      if (state.deleted || id !== state.meta.id) {
+        return fail('NOT_FOUND', `Unknown roadmap "${id}"`);
+      }
       return ok({ meta: state.meta, days: state.days });
     },
     async archive(id) {
-      if (id !== state.meta.id) return fail('NOT_FOUND', `Unknown roadmap "${id}"`);
+      if (state.deleted || id !== state.meta.id) {
+        return fail('NOT_FOUND', `Unknown roadmap "${id}"`);
+      }
+      state.archived = true;
+      if (state.settings.activeRoadmapId === id) state.settings.activeRoadmapId = undefined;
+      return ok(undefined);
+    },
+    async delete(id) {
+      if (state.deleted || id !== state.meta.id) {
+        return fail('NOT_FOUND', `Unknown roadmap "${id}"`);
+      }
+      state.deleted = true;
       state.archived = true;
       if (state.settings.activeRoadmapId === id) state.settings.activeRoadmapId = undefined;
       return ok(undefined);
@@ -119,7 +132,16 @@ export function createRoadmapApi(state: MockState): AppApi['roadmap'] {
       if (fromDay < 1 || fromDay > state.meta.durationDays) {
         return fail('VALIDATION', 'fromDay is outside the roadmap');
       }
-      state.meta.startDate = addDays(state.meta.startDate, days);
+      state.shifts.push({ fromDay, days, createdAt: `${state.today}T12:00:00.000Z` });
+      return ok(undefined);
+    },
+    async shifts(id) {
+      if (id !== state.meta.id) return fail('NOT_FOUND', `Unknown roadmap "${id}"`);
+      return ok([...state.shifts]);
+    },
+    async clearShifts(id) {
+      if (id !== state.meta.id) return fail('NOT_FOUND', `Unknown roadmap "${id}"`);
+      state.shifts = [];
       return ok(undefined);
     },
   };
@@ -235,6 +257,18 @@ export function createTasksApi(state: MockState): AppApi['tasks'] {
       };
       state.custom.push(task);
       return ok(task);
+    },
+    async removeCustom(roadmapId: string, taskKey: string) {
+      if (roadmapId !== state.meta.id) {
+        return fail('NOT_FOUND', `Unknown roadmap "${roadmapId}"`);
+      }
+      const before = state.custom.length;
+      state.custom = state.custom.filter((task) => task.key !== taskKey);
+      if (state.custom.length === before) {
+        return fail('NOT_FOUND', `Unknown custom task "${taskKey}"`);
+      }
+      state.journals.delete(taskKey);
+      return ok(undefined);
     },
   };
 }

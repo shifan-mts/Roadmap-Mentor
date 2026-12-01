@@ -39,6 +39,7 @@ export interface TaskService {
   setStatus(roadmapId: string, taskKey: string, status: TaskStatus): Result<TaskView>;
   override(roadmapId: string, taskKey: string, patch: TaskOverride): Result<void>;
   addCustom(input: CustomTaskInput): Result<TaskView>;
+  removeCustom(roadmapId: string, taskKey: string): Result<void>;
 }
 
 interface ViewContext {
@@ -359,6 +360,30 @@ export function createTaskService(db: Db, clock: Clock): TaskService {
           clock.today(),
         ),
       );
+    },
+
+    removeCustom(roadmapId, taskKey) {
+      if (!findRoadmap(db, roadmapId)) {
+        return err('NOT_FOUND', `Roadmap ${roadmapId} was not found.`);
+      }
+      const customMatch = CUSTOM_KEY.exec(taskKey);
+      if (!customMatch) {
+        return err('VALIDATION', `Task ${taskKey} is not a custom task.`);
+      }
+      const id = Number(customMatch[1]);
+      const custom = loadCustomTasks(db, roadmapId).find((row) => row.id === id);
+      if (!custom) return err('NOT_FOUND', `Task ${taskKey} was not found.`);
+
+      const run = db.transaction(() => {
+        db.prepare('DELETE FROM custom_tasks WHERE roadmap_id = ? AND id = ?').run(roadmapId, id);
+        db.prepare('DELETE FROM journal WHERE roadmap_id = ? AND task_key = ?').run(
+          roadmapId,
+          taskKey,
+        );
+      });
+      run();
+
+      return ok(undefined);
     },
   };
 }

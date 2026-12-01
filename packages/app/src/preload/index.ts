@@ -14,8 +14,11 @@ const api = {
     list: () => invoke('roadmap:list'),
     get: (id: string) => invoke('roadmap:get', id),
     archive: (id: string) => invoke('roadmap:archive', id),
+    delete: (id: string) => invoke('roadmap:delete', id),
     shiftSchedule: (id: string, fromDay: number, days: number) =>
       invoke('roadmap:shiftSchedule', id, fromDay, days),
+    shifts: (id: string) => invoke('roadmap:shifts', id),
+    clearShifts: (id: string) => invoke('roadmap:clearShifts', id),
   },
   tasks: {
     today: (roadmapId: string) => invoke('tasks:today', roadmapId),
@@ -25,6 +28,8 @@ const api = {
     override: (roadmapId: string, taskKey: string, o: unknown) =>
       invoke('tasks:override', roadmapId, taskKey, o),
     addCustom: (input: unknown) => invoke('tasks:addCustom', input),
+    removeCustom: (roadmapId: string, taskKey: string) =>
+      invoke('tasks:removeCustom', roadmapId, taskKey),
   },
   journal: {
     save: (roadmapId: string, input: unknown) => invoke('journal:save', roadmapId, input),

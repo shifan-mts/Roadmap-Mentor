@@ -15,6 +15,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Models often wrap JSON in ```json fences even when asked not to. */
+function stripCodeFences(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
 function hasOnlyKeys(value: unknown, keys: string[]): boolean {
   return isRecord(value) && Object.keys(value).every((key) => keys.includes(key));
 }
@@ -43,7 +50,7 @@ function hasUnknownFields(value: unknown): boolean {
 export function parseMentorModelOutput(raw: string): ParsedModelOutput {
   let json: unknown;
   try {
-    json = JSON.parse(raw);
+    json = JSON.parse(stripCodeFences(raw));
   } catch (error: unknown) {
     return {
       output: null,

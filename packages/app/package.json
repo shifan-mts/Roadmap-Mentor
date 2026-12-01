@@ -17,7 +17,7 @@
     "test": "vitest run",
     "build:main": "tsup",
     "dev": "pnpm run build:main && (pnpm --filter @rm/ui dev -- --port 5173 & VITE_DEV_SERVER_URL=http://localhost:5173 electron dist/main/index.cjs)",
-    "build": "pnpm --filter @rm/ui run build -- --base ./ && pnpm run build:main && node scripts/copy-renderer.mjs",
+    "build": "pnpm --filter @rm/ui run build && pnpm run build:main && node scripts/copy-renderer.mjs",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
     "e2e": "pnpm run build && node e2e/smoke.mjs"

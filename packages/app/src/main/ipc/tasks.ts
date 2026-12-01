@@ -55,6 +55,13 @@ export function makeTaskHandlers(core: Core) {
       if (!parsed.ok) return parsed;
       return core.tasks.addCustom(parsed.data);
     }),
+    removeCustom: wrapHandler(async (roadmapId: unknown, taskKey: unknown) => {
+      const idInput = validateInput(IdSchema, roadmapId);
+      if (!idInput.ok) return idInput;
+      const keyInput = validateInput(IdSchema, taskKey);
+      if (!keyInput.ok) return keyInput;
+      return core.tasks.removeCustom(idInput.data, keyInput.data);
+    }),
   };
 }
 

@@ -1,5 +1,5 @@
 # STATUS core
-Updated: 2026-11-08 14:14
+Updated: 2026-11-30
 ## Done
 - Sprint 0: package scaffold created by the manager.
 - A1: line-oriented roadmap parser, frontmatter validation, estimate parser; valid-small, valid-30day and 10 invalid fixtures; 57 tests, 96% line coverage.
@@ -13,6 +13,8 @@ Updated: 2026-11-08 14:14
 - A9: Report/Mentor/Settings/SourceCache repos, adjustments + memory versioning; 15 tests.
 - A10: `createCore`, public `index.ts`, README, full end-to-end integration test. All A1-A10 done; 160 tests, 98.36% lines.
 - Review fix: `setStatus` and `journal.save/get/list` now support `C-<id>` custom tasks; custom views include journals; 169 core tests.
+- Manager feature (11-30): `roadmap.shifts(id)` returns persisted shift history with `createdAt`; `removeCustom` deletes custom tasks and their journal; `roadmap.clearShifts(id)` deletes all saved shifts; 174 core tests.
+- Manager fixture (11-30): added `fixtures/roadmaps/ai-roadmap-standard.md` with contract-only frontmatter, standard sections, 121 one-line tasks with estimate/type, 28 video ranges preserved; parser zero issues; `.deb` shift/clear verified.
 ## In progress
 - none
 ## Next

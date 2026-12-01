@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Toggle } from '../ui/toggle';
+import { Select } from '../ui/select';
+import { useRoadmaps } from '../../api/hooks/useRoadmaps';
 
 interface PreferencesSectionProps {
   settings: AppSettings;
@@ -46,9 +48,41 @@ const THEMES: { value: AppSettings['theme']; label: string }[] = [
 
 export function PreferencesSection({ settings, commit, onThemeChange }: PreferencesSectionProps) {
   const { reminder, research } = settings;
+  const roadmaps = useRoadmaps();
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>Active Roadmap</CardTitle>
+            <CardDescription>
+              The roadmap shown on Today, Overview, Journal, and History pages.
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Row id="active-roadmap" label="Active roadmap">
+            <Select
+              value={settings.activeRoadmapId ?? ''}
+              onChange={(event) => commit({ activeRoadmapId: event.target.value || undefined })}
+              disabled={!roadmaps.data || roadmaps.data.length === 0}
+              className="w-[250px]"
+            >
+              <option value="">None</option>
+              {roadmaps.data?.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.title} ({r.durationDays} days, {r.totalTasks} tasks)
+                </option>
+              ))}
+            </Select>
+            {!roadmaps.data || roadmaps.data.length === 0 ? (
+              <span className="text-[11px] text-fg-muted">Import a roadmap first</span>
+            ) : null}
+          </Row>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <div>

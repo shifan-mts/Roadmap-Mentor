@@ -1,7 +1,7 @@
 import { app, BrowserWindow, Menu, Notification, shell, Tray } from 'electron';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { compose, defaultDataDir } from './composition';
+import { compose, defaultDataDir, type AppServices } from './composition';
 import { registerIpc } from './ipc/register';
 import { setAutostart } from './autostart';
 import { createTray } from './reminders/tray';
@@ -11,6 +11,8 @@ import { createNotifier } from './reminders/notifications';
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
 
 let mainWindow: BrowserWindow | null = null;
+let services: AppServices | null = null;
+let quitting = false;
 let tray = createTray(
   {
     newTray: () => ({ setToolTip() {}, on() {}, destroy() {} }),
@@ -19,6 +21,11 @@ let tray = createTray(
   { hideToTrayOnClose: false },
 );
 
+function shouldHideToTray(): boolean {
+  if (quitting) return false;
+  return services?.core.repos.settings.get().hideToTrayOnClose ?? false;
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1200,
@@ -26,7 +33,7 @@ function createWindow(): BrowserWindow {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: false,
       preload: join(__dirname, '../preload/index.cjs'),
     },
   });
@@ -41,7 +48,7 @@ function createWindow(): BrowserWindow {
   }
 
   win.on('close', (event) => {
-    tray.handleClose(event as unknown as Event);
+    tray.handleClose(event as unknown as Event, shouldHideToTray());
   });
 
   return win;
@@ -50,9 +57,11 @@ function createWindow(): BrowserWindow {
 function focusOrCreateWindow(): void {
   const wins = BrowserWindow.getAllWindows();
   if (wins.length) {
+    wins[0].show();
     wins[0].focus();
   } else {
     mainWindow = createWindow();
+    tray.setWindow(mainWindow);
   }
 }
 
@@ -63,25 +72,50 @@ if (!gotLock) {
   app.on('second-instance', focusOrCreateWindow);
 
   app.whenReady().then(async () => {
-    const services = compose({ dataDir: defaultDataDir() });
-    registerIpc(services);
+    const svc = compose({ dataDir: defaultDataDir() });
+    services = svc;
+    const settingsRepo = svc.core.repos.settings;
 
-    const settings = services.core.repos.settings.get();
+    const notifier = createNotifier({
+      newNotification: (opts) =>
+        new Notification(opts) as unknown as { show: () => void; on: () => void },
+    });
+
+    const daemon = createReminderDaemon({
+      getSettings: () => settingsRepo.get(),
+      clock: svc.clock,
+      notifier,
+      getToday: async () => {
+        const active = settingsRepo.get().activeRoadmapId ?? '';
+        const result = await svc.core.tasks.today(active);
+        return result.ok ? result.data : { date: '', tasks: [] };
+      },
+      getUnfinishedToday: async () => {
+        const active = settingsRepo.get().activeRoadmapId ?? '';
+        const result = await svc.core.tasks.today(active);
+        const tasks = result.ok ? (result.data.tasks as { status: string }[]) : [];
+        return tasks.filter((t) => t.status !== 'done').length;
+      },
+    });
+
+    // Reminder edits in Settings must re-arm the scheduler immediately.
+    registerIpc(svc, undefined, { onSettingsChange: () => daemon.reschedule() });
+
     tray = createTray(
       {
         newTray: (image) =>
           new Tray(image) as unknown as {
             setToolTip: () => void;
+            setContextMenu?: (menu: Electron.Menu) => void;
             on: () => void;
             destroy: () => void;
           },
         newMenu: (template) => Menu.buildFromTemplate(template),
       },
-      settings,
+      settingsRepo.get(),
     );
-    tray.setWindow(mainWindow);
 
-    if (settings.autostart) {
+    if (settingsRepo.get().autostart) {
       try {
         setAutostart(homedir(), true);
       } catch {
@@ -89,31 +123,15 @@ if (!gotLock) {
       }
     }
 
-    const notifier = createNotifier({
-      newNotification: (opts) =>
-        new Notification(opts) as unknown as { show: () => void; on: () => void },
-    });
-
-    createReminderDaemon({
-      settings,
-      clock: services.clock,
-      notifier,
-      getToday: async () => {
-        const active = services.core.repos.settings.get().activeRoadmapId ?? '';
-        const result = await services.core.tasks.today(active);
-        return result.ok ? result.data : { date: '', tasks: [] };
-      },
-      getUnfinishedToday: async () => {
-        const active = services.core.repos.settings.get().activeRoadmapId ?? '';
-        const result = await services.core.tasks.today(active);
-        const tasks = result.ok ? (result.data.tasks as { status: string }[]) : [];
-        return tasks.filter((t) => t.status !== 'done').length;
-      },
-    });
-
     mainWindow = createWindow();
+    tray.setWindow(mainWindow);
 
     app.on('activate', focusOrCreateWindow);
+  });
+
+  app.on('before-quit', () => {
+    quitting = true;
+    tray.destroyTray();
   });
 }
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 export interface TrayLike {
   setToolTip(title: string): void;
+  setContextMenu?(menu: Electron.Menu): void;
   on(event: string, listener: (...args: unknown[]) => void): void;
   destroy(): void;
 }
@@ -33,7 +34,7 @@ export function createTray(deps: TrayDeps, settings: { hideToTrayOnClose: boolea
       { label: 'Quit', click: () => void app.quit() },
     ]);
     tray.setToolTip('Roadmap Mentor');
-    void menu;
+    tray.setContextMenu?.(menu);
     tray.on('click', () => void win?.show());
   }
 
@@ -42,8 +43,8 @@ export function createTray(deps: TrayDeps, settings: { hideToTrayOnClose: boolea
     tray = null;
   }
 
-  function handleClose(event: Event): void {
-    if (!settings.hideToTrayOnClose) return;
+  function handleClose(event: Event, hideToTray: boolean = settings.hideToTrayOnClose): void {
+    if (!hideToTray) return;
     event.preventDefault();
     if (win) {
       void win.destroy();

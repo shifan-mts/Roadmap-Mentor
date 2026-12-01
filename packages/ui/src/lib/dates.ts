@@ -1,4 +1,4 @@
-import type { ISODate } from '@rm/contracts';
+import type { ISODate, RoadmapMeta, ScheduleShift } from '@rm/contracts';
 
 /** Local-date helpers. All arithmetic uses noon to avoid DST edge cases. */
 export function parseIso(iso: ISODate): Date {
@@ -53,4 +53,45 @@ export function formatDateLong(iso: ISODate): string {
 /** "HH:mm" that truncates to minutes, for reminder previews. */
 export function formatTime(date: Date): string {
   return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+export function formatShiftDays(days: number): string {
+  const sign = days > 0 ? '+' : '';
+  return `${sign}${days} day${Math.abs(days) === 1 ? '' : 's'}`;
+}
+
+export function netShiftForDay(shifts: readonly ScheduleShift[], day: number | null): number {
+  return shifts
+    .filter((shift) => day === null || shift.fromDay <= day)
+    .reduce((total, shift) => total + shift.days, 0);
+}
+
+export function scheduledDate(
+  meta: Pick<RoadmapMeta, 'startDate'>,
+  shifts: readonly ScheduleShift[],
+  day: number,
+): ISODate {
+  return addDays(meta.startDate, day - 1 + netShiftForDay(shifts, day));
+}
+
+export function dayForDate(
+  meta: Pick<RoadmapMeta, 'startDate' | 'durationDays'>,
+  shifts: readonly ScheduleShift[],
+  date: ISODate,
+): number | null {
+  for (let day = 1; day <= meta.durationDays; day += 1) {
+    if (scheduledDate(meta, shifts, day) === date) return day;
+  }
+  return null;
+}
+
+export function nextDayForDate(
+  meta: Pick<RoadmapMeta, 'startDate' | 'durationDays'>,
+  shifts: readonly ScheduleShift[],
+  date: ISODate,
+): number | null {
+  for (let day = 1; day <= meta.durationDays; day += 1) {
+    if (scheduledDate(meta, shifts, day) >= date) return day;
+  }
+  return null;
 }

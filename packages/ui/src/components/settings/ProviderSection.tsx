@@ -116,7 +116,7 @@ export function ProviderSection({ settings, secretAvailable, commit }: ProviderS
         ) : null}
 
         {cloudProvider ? (
-          <div className="space-y-2 rounded-card border border-border p-3">
+          <div className="flex flex-col gap-2 rounded-card border border-border p-3">
             <Field
               label={`${cloudProvider} API key`}
               htmlFor="settings-api-key"

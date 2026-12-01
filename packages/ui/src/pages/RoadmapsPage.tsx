@@ -1,7 +1,7 @@
-import { Archive, ArrowRight } from 'lucide-react';
+import { Archive, ArrowRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
-import { useArchiveRoadmap, useRoadmaps } from '../api/hooks';
+import { useArchiveRoadmap, useDeleteRoadmap, useRoadmaps } from '../api/hooks';
 import { ImportPanel } from '../components/roadmaps/ImportPanel';
 import { RoadmapDetail } from '../components/roadmaps/RoadmapDetail';
 import { EmptyState, ErrorState, Loading, PageHeader } from '../components/states';
@@ -25,6 +25,7 @@ function RoadmapsList({ onOpen }: { onOpen: (id: string) => void }) {
   const { toast } = useToast();
   const roadmaps = useRoadmaps();
   const archive = useArchiveRoadmap();
+  const remove = useDeleteRoadmap();
 
   return (
     <>
@@ -94,6 +95,28 @@ function RoadmapsList({ onOpen }: { onOpen: (id: string) => void }) {
                         Archive
                       </Button>
                     ) : null}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={remove.isPending}
+                      onClick={() => {
+                        const confirmed = window.confirm(
+                          `Delete "${roadmap.title}" and all of its tasks, logs, reports and feedback? This cannot be undone.`,
+                        );
+                        if (!confirmed) return;
+                        remove.mutate(roadmap.id, {
+                          onSuccess: () => toast('Roadmap deleted', 'success'),
+                          onError: (error) =>
+                            toast(
+                              error instanceof Error ? error.message : 'Could not delete',
+                              'error',
+                            ),
+                        });
+                      }}
+                    >
+                      <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                      Delete
+                    </Button>
                   </div>
                 </li>
               ))}

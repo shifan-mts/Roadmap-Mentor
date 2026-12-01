@@ -16,9 +16,24 @@ export function useUpdateSettings() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (patch: Partial<AppSettings>) => unwrap(await api.settings.patch(patch)),
-    onSuccess: (data) => {
+    onSuccess: (data, patch) => {
       client.setQueryData(qk.settings, data);
       void client.invalidateQueries({ queryKey: qk.providerStatus });
+      if ('activeRoadmapId' in patch) {
+        const oldId = 'none';
+        const newId = data?.activeRoadmapId ?? 'none';
+        // Invalidate both old (none) and new query keys
+        void client.invalidateQueries({ queryKey: qk.today(oldId) });
+        void client.invalidateQueries({ queryKey: qk.today(newId) });
+        void client.invalidateQueries({ queryKey: qk.overview(oldId) });
+        void client.invalidateQueries({ queryKey: qk.overview(newId) });
+        void client.invalidateQueries({ queryKey: qk.journal(oldId) });
+        void client.invalidateQueries({ queryKey: qk.journal(newId) });
+        void client.invalidateQueries({ queryKey: qk.series(oldId) });
+        void client.invalidateQueries({ queryKey: qk.series(newId) });
+        void client.invalidateQueries({ queryKey: qk.mentorHistory(oldId) });
+        void client.invalidateQueries({ queryKey: qk.mentorHistory(newId) });
+      }
     },
   });
 }
@@ -56,5 +71,22 @@ export function useClearApiKey() {
     mutationFn: async (provider: Exclude<ProviderId, 'ollama'>) =>
       unwrap(await api.settings.clearApiKey(provider)),
     onSuccess: () => client.invalidateQueries({ queryKey: qk.providerStatus }),
+  });
+}
+
+export function useSetActiveRoadmap() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (roadmapId: string | undefined) =>
+      unwrap(await api.settings.patch({ activeRoadmapId: roadmapId })),
+    onSuccess: (data) => {
+      client.setQueryData(qk.settings, data);
+      const id = data?.activeRoadmapId ?? 'none';
+      void client.invalidateQueries({ queryKey: qk.today(id) });
+      void client.invalidateQueries({ queryKey: qk.overview(id) });
+      void client.invalidateQueries({ queryKey: qk.journal(id) });
+      void client.invalidateQueries({ queryKey: qk.series(id) });
+      void client.invalidateQueries({ queryKey: qk.mentorHistory(id) });
+    },
   });
 }

@@ -208,6 +208,47 @@ describe('archive', () => {
   });
 });
 
+describe('delete', () => {
+  it('removes a roadmap and all of its related rows', () => {
+    const { db, service } = setup();
+    service.import(fixture('valid-small.md'));
+
+    const cleared = service.delete('small-roadmap');
+    expectOk(cleared);
+
+    expect(service.list()).toEqual([]);
+    for (const table of ['days', 'tasks', 'reports', 'mentor_feedback', 'journal']) {
+      const row = db
+        .prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE roadmap_id = ?`)
+        .get('small-roadmap') as { n: number };
+      expect(row.n).toBe(0);
+    }
+  });
+
+  it('clears the active roadmap setting when deleting the active one', () => {
+    const { db, service } = setup();
+    service.import(fixture('valid-small.md'));
+
+    // Mark it active through the settings table the app uses.
+    db.prepare(
+      `INSERT INTO settings (key, value_json) VALUES ('app', ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
+    ).run(JSON.stringify({ activeRoadmapId: 'small-roadmap' }));
+
+    expectOk(service.delete('small-roadmap'));
+
+    const row = db.prepare("SELECT value_json FROM settings WHERE key = 'app'").get() as {
+      value_json: string;
+    };
+    expect(JSON.parse(row.value_json).activeRoadmapId).toBeUndefined();
+  });
+
+  it('returns NOT_FOUND for an unknown roadmap', () => {
+    const { service } = setup();
+    expectErr(service.delete('missing'), 'NOT_FOUND');
+  });
+});
+
 describe('shiftSchedule', () => {
   it('stores a shift for a roadmap', () => {
     const { db, service } = setup();
@@ -220,6 +261,34 @@ describe('shiftSchedule', () => {
       days: number;
     }[];
     expect(rows).toEqual([{ fromDay: 2, days: 3 }]);
+  });
+
+  it('lists saved shifts with their amounts', () => {
+    const { service } = setup();
+    service.import(fixture('valid-small.md'));
+
+    expectOk(service.shiftSchedule('small-roadmap', 2, 3));
+    expectOk(service.shiftSchedule('small-roadmap', 2, -1));
+
+    const listed = expectOk(service.shifts('small-roadmap'));
+    expect(listed).toHaveLength(2);
+    expect(listed.map((shift) => shift.days).sort((a, b) => a - b)).toEqual([-1, 3]);
+    expect(
+      listed.every((shift) => shift.fromDay === 2 && typeof shift.createdAt === 'string'),
+    ).toBe(true);
+    expectErr(service.shifts('missing'), 'NOT_FOUND');
+  });
+
+  it('clears all saved shifts', () => {
+    const { service } = setup();
+    service.import(fixture('valid-small.md'));
+
+    expectOk(service.shiftSchedule('small-roadmap', 2, 3));
+    expectOk(service.shiftSchedule('small-roadmap', 4, -1));
+    expectOk(service.clearShifts('small-roadmap'));
+
+    expect(expectOk(service.shifts('small-roadmap'))).toEqual([]);
+    expectErr(service.clearShifts('missing'), 'NOT_FOUND');
   });
 
   it('accepts negative shifts and rejects invalid input', () => {

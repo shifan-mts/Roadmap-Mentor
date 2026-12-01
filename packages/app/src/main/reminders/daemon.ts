@@ -12,7 +12,7 @@ function slotTime(s: string, base: Date): number {
 }
 
 export interface ReminderDaemonDeps {
-  settings: AppSettings;
+  getSettings: () => AppSettings;
   clock: Clock;
   notifier: Notifier;
   getToday: () => Promise<{ date: string; tasks: { title: string }[] }>;
@@ -20,11 +20,12 @@ export interface ReminderDaemonDeps {
 }
 
 export function createReminderDaemon(deps: ReminderDaemonDeps) {
-  const { settings, clock, notifier, getToday, getUnfinishedToday } = deps;
+  const { getSettings, clock, notifier, getToday, getUnfinishedToday } = deps;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   function schedule(): void {
     if (timer) clearTimeout(timer);
+    const settings = getSettings();
     if (!settings.reminder.enabled) return;
     const fired = new Set<string>();
     const now = clock.now().getTime();

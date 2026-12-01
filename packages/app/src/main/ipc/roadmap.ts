@@ -28,6 +28,11 @@ export function makeRoadmapHandlers(core: Core) {
       if (!input.ok) return input;
       return core.roadmaps.archive(input.data);
     }),
+    delete: wrapHandler(async (id: unknown) => {
+      const input = validateInput(IdSchema, id);
+      if (!input.ok) return input;
+      return core.roadmaps.delete(input.data);
+    }),
     shiftSchedule: wrapHandler(async (id: unknown, fromDay: unknown, days: unknown) => {
       const idInput = validateInput(IdSchema, id);
       if (!idInput.ok) return idInput;
@@ -35,6 +40,16 @@ export function makeRoadmapHandlers(core: Core) {
       const fdInput = validateInput(schema, { fromDay, days });
       if (!fdInput.ok) return fdInput;
       return core.roadmaps.shiftSchedule(idInput.data, fdInput.data.fromDay, fdInput.data.days);
+    }),
+    shifts: wrapHandler(async (id: unknown) => {
+      const input = validateInput(IdSchema, id);
+      if (!input.ok) return input;
+      return core.roadmaps.shifts(input.data);
+    }),
+    clearShifts: wrapHandler(async (id: unknown) => {
+      const input = validateInput(IdSchema, id);
+      if (!input.ok) return input;
+      return core.roadmaps.clearShifts(input.data);
     }),
   };
 }

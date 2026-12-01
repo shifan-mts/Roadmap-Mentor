@@ -13,6 +13,7 @@ export const qk = {
   appInfo: ['app-info'] as const,
   roadmaps: ['roadmaps'] as const,
   roadmap: (id: string) => ['roadmaps', id] as const,
+  roadmapShifts: (id: string) => ['roadmaps', id, 'shifts'] as const,
   today: (id: string) => ['today', id] as const,
   forDay: (id: string, day: number) => ['tasks', id, day] as const,
   journal: (id: string) => ['journal', id] as const,

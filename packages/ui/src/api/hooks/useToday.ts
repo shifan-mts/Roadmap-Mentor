@@ -107,3 +107,16 @@ export function useAddCustomTask(roadmapId: string | undefined) {
     },
   });
 }
+
+export function useRemoveCustomTask(roadmapId: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (taskKey: string) => {
+      if (!roadmapId) throw new Error('No roadmap selected');
+      return unwrap(await api.tasks.removeCustom(roadmapId, taskKey));
+    },
+    onSuccess: () => {
+      if (roadmapId) invalidateTasks(client, roadmapId);
+    },
+  });
+}

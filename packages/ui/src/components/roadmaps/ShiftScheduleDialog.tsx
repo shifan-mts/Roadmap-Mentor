@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useState } from 'react';
 
 import { useShiftSchedule } from '../../api/hooks';
+import { formatShiftDays } from '../../lib/dates';
 import { useToast } from '../toast';
 import { Button } from '../ui/button';
 import { Field } from '../ui/label';
@@ -11,6 +12,7 @@ interface ShiftScheduleDialogProps {
   open: boolean;
   roadmapId: string;
   currentDay: number;
+  todayUnscheduled?: boolean;
   lastDay: number;
   onClose: () => void;
 }
@@ -19,6 +21,7 @@ export function ShiftScheduleDialog({
   open,
   roadmapId,
   currentDay,
+  todayUnscheduled = false,
   lastDay,
   onClose,
 }: ShiftScheduleDialogProps) {
@@ -43,7 +46,7 @@ export function ShiftScheduleDialog({
     }
     try {
       await shift.mutateAsync({ roadmapId, fromDay: start, days: amount });
-      toast(`Shifted from day ${start} by ${amount} day(s)`, 'success');
+      toast(`Shifted Day ${start} onward by ${formatShiftDays(amount)}`, 'success');
       onClose();
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Could not shift the schedule', 'error');
@@ -61,12 +64,17 @@ export function ShiftScheduleDialog({
           <div>
             <Dialog.Title className="text-base font-semibold">Shift schedule</Dialog.Title>
             <p className="mt-1 text-xs text-fg-muted">
-              Move the start of day {fromDay || '–'} onwards. Use a negative number to pull it
-              earlier.
+              Today follows the active roadmap. Move the start of day {fromDay || '–'} onwards. Use
+              a negative number to pull it earlier.
             </p>
+            {todayUnscheduled ? (
+              <p className="mt-1 text-xs text-fg-muted">
+                No roadmap day is scheduled for today; the default is the next scheduled day.
+              </p>
+            ) : null}
           </div>
 
-          <Field label="From day" htmlFor="shift-from">
+          <Field label="From day" htmlFor="shift-from" hint="The first day to move.">
             <Input
               id="shift-from"
               type="number"

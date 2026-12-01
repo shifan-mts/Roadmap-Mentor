@@ -1,8 +1,8 @@
 import type { AppError, Result, SecretStore } from '@rm/contracts';
 
 export const CLOUD_TIMEOUT_MS = 60_000;
-export const OLLAMA_TIMEOUT_MS = 120_000;
-export const OLLAMA_PROBE_TIMEOUT_MS = 5_000;
+export const OLLAMA_TIMEOUT_MS = 45_000;
+export const OLLAMA_PROBE_TIMEOUT_MS = 3_000;
 
 export async function fetchWithTimeout(
   fetchFn: typeof globalThis.fetch,

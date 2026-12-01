@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { api } from '../api';
 import { ToastProvider } from '../components/toast';
 import { TodayPage } from './TodayPage';
 
@@ -63,5 +64,41 @@ describe('TodayPage', () => {
     await user.click(screen.getByRole('button', { name: 'Save log' }));
 
     await waitFor(() => expect(within(row).getByText('Logged')).toBeInTheDocument());
+  });
+
+  it('shows the shift applied to the current day', async () => {
+    const spy = vi.spyOn(api.roadmap, 'shifts').mockResolvedValue({
+      ok: true,
+      data: [{ fromDay: 10, days: 2 }],
+    });
+    renderPage();
+
+    const banner = await screen.findByText(/Schedule adjusted by/);
+    expect(banner).toHaveTextContent('+2 days');
+    spy.mockRestore();
+  });
+
+  it('shows the total shift when no roadmap day is scheduled today', async () => {
+    const shiftSpy = vi.spyOn(api.roadmap, 'shifts').mockResolvedValue({
+      ok: true,
+      data: [{ fromDay: 20, days: 2 }],
+    });
+    const todaySpy = vi.spyOn(api.tasks, 'today').mockResolvedValue({
+      ok: true,
+      data: {
+        date: '2026-11-30',
+        roadmapId: 'ai-engineering-30-day-roadmap',
+        dayNumber: null,
+        resources: [],
+        tasks: [],
+        overdue: [],
+      },
+    });
+    renderPage();
+
+    expect(await screen.findByText('No roadmap day is scheduled for today.')).toBeInTheDocument();
+    expect(await screen.findByText(/Schedule adjusted by/)).toHaveTextContent('+2 days');
+    shiftSpy.mockRestore();
+    todaySpy.mockRestore();
   });
 });

@@ -6,11 +6,20 @@ import type {
   Result,
   RoadmapMeta,
   RoadmapSummary,
+  ScheduleShift,
 } from '@rm/contracts';
 
 import type { Db } from '../db';
 import { err, ok } from '../result';
-import { findRoadmap, loadDays, loadSummaries, loadTaskRows, roadmapMeta } from '../store';
+import {
+  clearShifts,
+  findRoadmap,
+  loadDays,
+  loadShifts,
+  loadSummaries,
+  loadTaskRows,
+  roadmapMeta,
+} from '../store';
 import { parseRoadmap } from './parser';
 
 export interface RoadmapService {
@@ -19,7 +28,10 @@ export interface RoadmapService {
   list(): RoadmapSummary[];
   get(id: string): Result<{ meta: RoadmapMeta; days: DayDef[] }>;
   archive(id: string): Result<void>;
+  delete(id: string): Result<void>;
   shiftSchedule(id: string, fromDay: number, days: number): Result<void>;
+  shifts(id: string): Result<ScheduleShift[]>;
+  clearShifts(id: string): Result<void>;
 }
 
 function summarize(roadmap: ParsedRoadmap, archived = false): RoadmapSummary {
@@ -164,6 +176,49 @@ export function createRoadmapService(db: Db, clock: Clock): RoadmapService {
       return ok(undefined);
     },
 
+    delete(id) {
+      if (!findRoadmap(db, id)) return err('NOT_FOUND', `Roadmap ${id} was not found.`);
+
+      const run = db.transaction(() => {
+        // Children that reference mentor_feedback must go before the feedback rows.
+        db.prepare(
+          `DELETE FROM adjustments
+           WHERE feedback_id IN (SELECT id FROM mentor_feedback WHERE roadmap_id = ?)`,
+        ).run(id);
+        for (const table of [
+          'mentor_feedback',
+          'reports',
+          'journal',
+          'task_state',
+          'task_overrides',
+          'custom_tasks',
+          'schedule_shifts',
+          'tasks',
+          'days',
+          'memory',
+        ]) {
+          db.prepare(`DELETE FROM ${table} WHERE roadmap_id = ?`).run(id);
+        }
+        db.prepare('DELETE FROM roadmaps WHERE id = ?').run(id);
+
+        // A deleted roadmap must not stay selected on the dashboard.
+        const settings = db.prepare("SELECT value_json FROM settings WHERE key = 'app'").get() as
+          { value_json: string } | undefined;
+        if (settings) {
+          const parsed = JSON.parse(settings.value_json) as { activeRoadmapId?: string };
+          if (parsed.activeRoadmapId === id) {
+            delete parsed.activeRoadmapId;
+            db.prepare("UPDATE settings SET value_json = ? WHERE key = 'app'").run(
+              JSON.stringify(parsed),
+            );
+          }
+        }
+      });
+      run();
+
+      return ok(undefined);
+    },
+
     shiftSchedule(id, fromDay, days) {
       if (!Number.isInteger(fromDay) || fromDay < 1 || !Number.isInteger(days)) {
         return err('VALIDATION', 'fromDay must be >= 1 and days must be a whole number.');
@@ -172,6 +227,17 @@ export function createRoadmapService(db: Db, clock: Clock): RoadmapService {
       db.prepare(
         'INSERT INTO schedule_shifts (roadmap_id, from_day, days, created_at) VALUES (?, ?, ?, ?)',
       ).run(id, fromDay, days, clock.now().toISOString());
+      return ok(undefined);
+    },
+
+    shifts(id) {
+      if (!findRoadmap(db, id)) return err('NOT_FOUND', `Roadmap ${id} was not found.`);
+      return ok(loadShifts(db, id));
+    },
+
+    clearShifts(id) {
+      if (!findRoadmap(db, id)) return err('NOT_FOUND', `Roadmap ${id} was not found.`);
+      clearShifts(db, id);
       return ok(undefined);
     },
   };

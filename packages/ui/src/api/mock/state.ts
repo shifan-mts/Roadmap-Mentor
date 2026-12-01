@@ -7,13 +7,14 @@ import type {
   MentorFeedback,
   ProviderId,
   RoadmapMeta,
+  ScheduleShift,
   TaskDef,
   TaskOverride,
   TaskStatus,
   TaskView,
 } from '@rm/contracts';
 
-import { addDays, diffDays } from '../../lib/dates';
+import { addDays, diffDays, netShiftForDay } from '../../lib/dates';
 import {
   createDays,
   createFeedbackSeed,
@@ -40,6 +41,8 @@ export interface MockState {
   nextCustomId: number;
   currentDay: number | null;
   archived: boolean;
+  deleted: boolean;
+  shifts: ScheduleShift[];
 }
 
 const SEED_STATUS: Record<string, TaskStatus> = {
@@ -112,17 +115,20 @@ export function createState(today: ISODate): MockState {
     nextCustomId: 2,
     currentDay,
     archived: false,
+    deleted: false,
+    shifts: [],
   };
 }
 
 export function dateForDay(state: MockState, dayNumber: number): ISODate {
-  return addDays(state.meta.startDate, dayNumber - 1);
+  return addDays(state.meta.startDate, dayNumber - 1 + netShiftForDay(state.shifts, dayNumber));
 }
 
 export function dayForDate(state: MockState, date: ISODate): number | null {
-  const index = diffDays(state.meta.startDate, date);
-  if (index < 0 || index >= state.meta.durationDays) return null;
-  return index + 1;
+  for (let day = 1; day <= state.meta.durationDays; day += 1) {
+    if (dateForDay(state, day) === date) return day;
+  }
+  return null;
 }
 
 export function taskView(state: MockState, key: string): TaskView | null {

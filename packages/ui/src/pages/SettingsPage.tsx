@@ -51,7 +51,7 @@ export function SettingsPage() {
         />
       ) : null}
       {settings.data ? (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <ProviderSection
             settings={settings.data}
             secretAvailable={secretAvailable}

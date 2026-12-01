@@ -1,4 +1,4 @@
-import type { ISODate } from './common';
+import type { ISODate, ISODateTime } from './common';
 
 export type TaskStatus = 'pending' | 'done' | 'skipped';
 export type TaskType = 'learning' | 'practical' | 'revision' | 'project' | 'other';
@@ -56,4 +56,10 @@ export interface RoadmapSummary {
   durationDays: number;
   totalTasks: number;
   archived: boolean;
+}
+
+export interface ScheduleShift {
+  fromDay: number;
+  days: number;
+  createdAt?: ISODateTime;
 }

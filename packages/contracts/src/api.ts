@@ -1,7 +1,14 @@
 import type { ISODate, Result } from './common';
 import type { MentorFeedback, MentorPreview, MentorRunInput, MemorySummary } from './mentor';
 import type { DailyReport, ExportFormat } from './reports';
-import type { DayDef, ParseIssue, RoadmapMeta, RoadmapSummary, TaskStatus } from './roadmap';
+import type {
+  DayDef,
+  ParseIssue,
+  RoadmapMeta,
+  RoadmapSummary,
+  ScheduleShift,
+  TaskStatus,
+} from './roadmap';
 import type { ProviderId, ProviderRegistry } from './providers';
 import type { AppSettings } from './settings';
 import type {
@@ -23,7 +30,10 @@ export interface AppApi {
     list(): Promise<Result<RoadmapSummary[]>>;
     get(id: string): Promise<Result<{ meta: RoadmapMeta; days: DayDef[] }>>;
     archive(id: string): Promise<Result<void>>;
+    delete(id: string): Promise<Result<void>>;
     shiftSchedule(id: string, fromDay: number, days: number): Promise<Result<void>>;
+    shifts(id: string): Promise<Result<ScheduleShift[]>>;
+    clearShifts(id: string): Promise<Result<void>>;
   };
   tasks: {
     today(roadmapId: string): Promise<Result<TodayView>>;
@@ -31,6 +41,7 @@ export interface AppApi {
     setStatus(roadmapId: string, taskKey: string, status: TaskStatus): Promise<Result<TaskView>>;
     override(roadmapId: string, taskKey: string, o: TaskOverride): Promise<Result<void>>;
     addCustom(input: CustomTaskInput): Promise<Result<TaskView>>;
+    removeCustom(roadmapId: string, taskKey: string): Promise<Result<void>>;
   };
   journal: {
     save(roadmapId: string, input: JournalInput): Promise<Result<JournalEntry>>;

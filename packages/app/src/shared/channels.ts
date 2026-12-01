@@ -1,7 +1,17 @@
 // Single source of truth for IPC channel names shared by preload and tests.
 export const CHANNELS = {
-  roadmap: ['validate', 'import', 'list', 'get', 'archive', 'shiftSchedule'],
-  tasks: ['today', 'forDay', 'setStatus', 'override', 'addCustom'],
+  roadmap: [
+    'validate',
+    'import',
+    'list',
+    'get',
+    'archive',
+    'delete',
+    'shiftSchedule',
+    'shifts',
+    'clearShifts',
+  ],
+  tasks: ['today', 'forDay', 'setStatus', 'override', 'addCustom', 'removeCustom'],
   journal: ['save', 'get', 'list'],
   progress: ['overview', 'series'],
   reports: ['build', 'render', 'list', 'exportToFolder', 'exportAll', 'backup'],

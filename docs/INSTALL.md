@@ -6,7 +6,7 @@ Build artifacts (see `scripts/release.sh`):
 - `packages/app/release/Roadmap Mentor-<version>.AppImage`
 
 Everything is local-first. The database lives in the Electron user-data
-directory (`~/.config/Roadmap Mentor/app.db` by default); API keys go to the OS
+directory (`~/.config/roadmap-mentor/app.db` by default); API keys go to the OS
 keyring through Electron `safeStorage`, never to the database or logs.
 
 ## Debian/Ubuntu package (recommended)

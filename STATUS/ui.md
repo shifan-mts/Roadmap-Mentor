@@ -1,5 +1,5 @@
 # STATUS ui
-Updated: 2026-11-09 11:35
+Updated: 2026-11-30
 ## Done
 - Sprint 0: package scaffold created by the manager.
 - B1: Vite + React + Tailwind v4 + shadcn-style primitives, theme tokens (light/dark/system), app shell with sidebar, hash router with 7 routes, toast provider, Loading/EmptyState/ErrorState. `typecheck`, `test`, `build` and eslint pass.
@@ -13,6 +13,7 @@ Updated: 2026-11-09 11:35
 - B9: Polish pass — README rewritten (15 lines: purpose, public API, test command), consistent auto-saving copy on Settings, no `console.log`, no unused exports, responsive shell down to ~900px.
 - B9 review caveats fixed: `secretAvailable` defaults to `false` until app info resolves; empty reminder/evening time inputs reset to the stored value instead of committing; "Test connection" is disabled (label "Testing…") while a check is in flight.
 - Merged into `main` as `18ad335`; `better-sqlite3: true` allowlist retained, lockfile regenerated, `pnpm verify` and `@rm/ui build` pass on merged `main`.
+- Manager feature (11-30): Today page can add/delete custom tasks for the day; shift history is persisted via `roadmap.shifts`, shown as a "Schedule changes" card and a Today banner; **Remove all shifts** clears the history, the total-shift banner stays visible when a shift leaves no day scheduled today, and roadmap detail uses shifted days for the Today badge/dialog default; 29 UI tests.
 ## Verified
 - `pnpm --filter @rm/ui test`: 11 files / 20 tests pass.
 - `pnpm verify` in this worktree: exit 0.

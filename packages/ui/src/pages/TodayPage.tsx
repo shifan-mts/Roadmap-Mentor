@@ -1,15 +1,19 @@
 import type { TaskStatus, TaskView } from '@rm/contracts';
-import { CalendarClock, ExternalLink, Flag } from 'lucide-react';
+import { CalendarClock, ExternalLink, Flag, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import {
+  useAddCustomTask,
   useOpenExternal,
+  useRemoveCustomTask,
   useRenderReport,
+  useRoadmapShifts,
   useSetTaskStatus,
   useSettings,
   useToday,
 } from '../api/hooks';
+import { Input } from '../components/ui/input';
 import { ReportDialog } from '../components/reports/ReportDialog';
 import { EmptyState, ErrorState, Loading, PageHeader } from '../components/states';
 import { LogDrawer } from '../components/tasks/LogDrawer';
@@ -18,7 +22,7 @@ import { useToast } from '../components/toast';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { formatDateLong } from '../lib/dates';
+import { formatDateLong, formatShiftDays, netShiftForDay } from '../lib/dates';
 
 export function TodayPage() {
   const navigate = useNavigate();
@@ -26,14 +30,20 @@ export function TodayPage() {
   const settings = useSettings();
   const roadmapId = settings.data?.activeRoadmapId;
   const today = useToday(roadmapId);
+  const shifts = useRoadmapShifts(roadmapId);
   const setStatus = useSetTaskStatus(roadmapId);
+  const addCustom = useAddCustomTask(roadmapId);
+  const removeCustom = useRemoveCustomTask(roadmapId);
   const renderReport = useRenderReport(roadmapId);
   const openExternal = useOpenExternal();
 
   const [logTask, setLogTask] = useState<TaskView | null>(null);
   const [report, setReport] = useState<{ date: string; markdown: string } | null>(null);
+  const [customTitle, setCustomTitle] = useState('');
+  const [customEstimate, setCustomEstimate] = useState('');
 
   const view = today.data;
+  const todayShift = netShiftForDay(shifts.data ?? [], null);
   const doneCount = view?.tasks.filter((task) => task.status === 'done').length ?? 0;
   const planned = view?.tasks.length ?? 0;
   const pct = planned === 0 ? 0 : Math.round((doneCount / planned) * 100);
@@ -47,6 +57,44 @@ export function TodayPage() {
           toast(error instanceof Error ? error.message : 'Could not update the task', 'error'),
       },
     );
+  }
+
+  function deleteCustomTask(task: TaskView) {
+    if (task.origin !== 'custom') return;
+    if (!window.confirm(`Delete custom task "${task.title}"?`)) return;
+    removeCustom.mutate(task.key, {
+      onSuccess: () => toast('Custom task deleted', 'success'),
+      onError: (error) =>
+        toast(error instanceof Error ? error.message : 'Could not delete task', 'error'),
+    });
+  }
+
+  async function addCustomTask() {
+    if (!view) return;
+    const title = customTitle.trim();
+    if (!title) {
+      toast('Enter a task title', 'error');
+      return;
+    }
+    const estimate = customEstimate.trim();
+    const estimateMin = estimate === '' ? undefined : Number.parseInt(estimate, 10);
+    if (estimateMin !== undefined && (!Number.isFinite(estimateMin) || estimateMin < 0)) {
+      toast('Estimate must be a non-negative whole number', 'error');
+      return;
+    }
+
+    try {
+      await addCustom.mutateAsync({
+        date: view.date,
+        title,
+        ...(estimateMin === undefined ? {} : { estimateMin }),
+      });
+      setCustomTitle('');
+      setCustomEstimate('');
+      toast('Custom task added', 'success');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not add task', 'error');
+    }
   }
 
   async function buildReport() {
@@ -75,6 +123,19 @@ export function TodayPage() {
           </Button>
         }
       />
+
+      {roadmapId && todayShift !== 0 ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-surface px-4 py-3 text-sm"
+        >
+          <CalendarClock aria-hidden="true" className="h-4 w-4 text-accent" />
+          <span>
+            Schedule adjusted by <strong>{formatShiftDays(todayShift)}</strong> in total. Full
+            history is on the roadmap page.
+          </span>
+        </div>
+      ) : null}
 
       {settings.isPending ? <Loading label="Loading your roadmap…" /> : null}
 
@@ -134,10 +195,44 @@ export function TodayPage() {
                       aria-valuemax={100}
                     />
                   </div>
+                  <div className="mb-4 rounded-card border border-border bg-surface-muted/30 p-3">
+                    <p className="mb-2 text-xs font-medium text-fg-muted">Add a task for today</p>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        aria-label="Custom task title"
+                        placeholder="e.g. Review notes for 20 minutes"
+                        value={customTitle}
+                        onChange={(event) => setCustomTitle(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') void addCustomTask();
+                        }}
+                      />
+                      <Input
+                        aria-label="Custom task estimate minutes"
+                        type="number"
+                        min={0}
+                        className="sm:w-32"
+                        placeholder="Min"
+                        value={customEstimate}
+                        onChange={(event) => setCustomEstimate(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') void addCustomTask();
+                        }}
+                      />
+                      <Button
+                        onClick={() => void addCustomTask()}
+                        disabled={addCustom.isPending}
+                        className="sm:shrink-0"
+                      >
+                        <Plus aria-hidden="true" className="h-4 w-4" />
+                        {addCustom.isPending ? 'Adding…' : 'Add task'}
+                      </Button>
+                    </div>
+                  </div>
                   {view.tasks.length === 0 ? (
                     <EmptyState
                       title="Nothing scheduled today"
-                      description="Use the time to review, or add a custom task from your roadmap."
+                      description="Add a custom task above, or review your roadmap."
                     />
                   ) : (
                     <ul className="space-y-2">
@@ -145,9 +240,13 @@ export function TodayPage() {
                         <TaskRow
                           key={task.key}
                           task={task}
-                          busy={setStatus.isPending && setStatus.variables?.taskKey === task.key}
+                          busy={
+                            (setStatus.isPending && setStatus.variables?.taskKey === task.key) ||
+                            (removeCustom.isPending && removeCustom.variables === task.key)
+                          }
                           onStatus={(status) => changeStatus(task, status)}
                           onOpenLog={() => setLogTask(task)}
+                          onDelete={() => deleteCustomTask(task)}
                         />
                       ))}
                     </ul>
@@ -168,9 +267,13 @@ export function TodayPage() {
                           key={task.key}
                           task={task}
                           showDate
-                          busy={setStatus.isPending && setStatus.variables?.taskKey === task.key}
+                          busy={
+                            (setStatus.isPending && setStatus.variables?.taskKey === task.key) ||
+                            (removeCustom.isPending && removeCustom.variables === task.key)
+                          }
                           onStatus={(status) => changeStatus(task, status)}
                           onOpenLog={() => setLogTask(task)}
+                          onDelete={() => deleteCustomTask(task)}
                         />
                       ))}
                     </ul>

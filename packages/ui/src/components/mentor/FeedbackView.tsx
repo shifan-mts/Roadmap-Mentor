@@ -90,9 +90,23 @@ export function FeedbackView({
   onAddTask,
 }: FeedbackViewProps) {
   const sourcesById = new Map(feedback.sources.map((source) => [source.id, source]));
+  // Sources already cited under an advice item are rendered there; only show
+  // the extra evidence card for sources the model gathered but did not cite.
+  const citedIds = new Set(feedback.advice.flatMap((item) => item.sourceIds));
+  const uncitedSources = feedback.sources.filter((source) => !citedIds.has(source.id));
 
   return (
     <div className="space-y-4">
+      {feedback.degraded === 'plain_text' ? (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-card border border-warning/40 bg-warning/10 px-4 py-2 text-xs text-warning"
+        >
+          <AlertTriangle aria-hidden="true" className="h-4 w-4" />
+          The model did not return structured JSON, so this feedback is shown as plain text.
+        </div>
+      ) : null}
+
       {feedback.degraded === 'no_sources' ? (
         <div
           role="status"
@@ -151,6 +165,23 @@ export function FeedbackView({
         </Card>
       </div>
 
+      {uncitedSources.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Additional evidence ({uncitedSources.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-1">
+              {uncitedSources.map((source) => (
+                <li key={source.id}>
+                  <SourceLink source={source} onOpen={onOpenSource} />
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle>Advice</CardTitle>
@@ -177,6 +208,11 @@ export function FeedbackView({
                 ) : null}
               </li>
             ))}
+            {feedback.advice.length === 0 ? (
+              <li className="text-xs text-fg-muted">
+                No specific advice was returned for this run.
+              </li>
+            ) : null}
           </ul>
         </CardContent>
       </Card>
@@ -197,6 +233,9 @@ export function FeedbackView({
                 onAddTask={onAddTask}
               />
             ))}
+            {feedback.tomorrow.adjustments.length === 0 ? (
+              <li className="text-xs text-fg-muted">No adjustments proposed.</li>
+            ) : null}
           </ul>
         </CardContent>
       </Card>

@@ -1,7 +1,13 @@
-import type { DayDef, RoadmapMeta, RoadmapSummary, TaskStatus, TaskType } from '@rm/contracts';
+import type {
+  DayDef,
+  RoadmapMeta,
+  RoadmapSummary,
+  ScheduleShift,
+  TaskStatus,
+  TaskType,
+} from '@rm/contracts';
 
 import type { Db } from '../db';
-import type { ScheduleShift } from '../schedule';
 
 export interface RoadmapRow {
   id: string;
@@ -72,6 +78,7 @@ export interface JournalRow {
 export interface ShiftRow {
   fromDay: number;
   days: number;
+  createdAt: string;
 }
 
 export function findRoadmap(db: Db, id: string): RoadmapRow | undefined {
@@ -91,9 +98,17 @@ export function roadmapMeta(row: RoadmapRow): RoadmapMeta {
 }
 
 export function loadShifts(db: Db, roadmapId: string): ScheduleShift[] {
-  return db
-    .prepare('SELECT from_day AS fromDay, days FROM schedule_shifts WHERE roadmap_id = ?')
+  const rows = db
+    .prepare(
+      `SELECT from_day AS fromDay, days, created_at AS createdAt
+       FROM schedule_shifts WHERE roadmap_id = ? ORDER BY created_at, from_day`,
+    )
     .all(roadmapId) as ShiftRow[];
+  return rows.map((row) => ({ fromDay: row.fromDay, days: row.days, createdAt: row.createdAt }));
+}
+
+export function clearShifts(db: Db, roadmapId: string): void {
+  db.prepare('DELETE FROM schedule_shifts WHERE roadmap_id = ?').run(roadmapId);
 }
 
 export function loadTaskRows(db: Db, roadmapId: string, includeArchived = false): TaskRow[] {

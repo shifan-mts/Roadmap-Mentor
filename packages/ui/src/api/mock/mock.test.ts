@@ -53,6 +53,41 @@ describe('mock api', () => {
     expect(rendered.data).toContain('# Day 10');
   });
 
+  it('records schedule shifts so the UI can show how far days moved', async () => {
+    const api = mock();
+    const before = await api.roadmap.shifts(ROADMAP_ID);
+    if (!before.ok) throw new Error(before.error.message);
+    expect(before.data).toEqual([]);
+
+    const shifted = await api.roadmap.shiftSchedule(ROADMAP_ID, 10, 2);
+    expect(shifted.ok).toBe(true);
+
+    const after = await api.roadmap.shifts(ROADMAP_ID);
+    if (!after.ok) throw new Error(after.error.message);
+    expect(after.data).toEqual([{ fromDay: 10, days: 2, createdAt: `${TODAY}T12:00:00.000Z` }]);
+  });
+
+  it('clears schedule shifts and restores the original schedule', async () => {
+    const api = mock();
+    const before = await api.tasks.today(ROADMAP_ID);
+    if (!before.ok) throw new Error(before.error.message);
+    expect(before.data.dayNumber).toBe(10);
+
+    expect((await api.roadmap.shiftSchedule(ROADMAP_ID, 8, 2)).ok).toBe(true);
+    const shifted = await api.tasks.today(ROADMAP_ID);
+    if (!shifted.ok) throw new Error(shifted.error.message);
+    expect(shifted.data.dayNumber).toBe(8);
+
+    expect((await api.roadmap.clearShifts(ROADMAP_ID)).ok).toBe(true);
+    const listed = await api.roadmap.shifts(ROADMAP_ID);
+    if (!listed.ok) throw new Error(listed.error.message);
+    expect(listed.data).toEqual([]);
+
+    const restored = await api.tasks.today(ROADMAP_ID);
+    if (!restored.ok) throw new Error(restored.error.message);
+    expect(restored.data.dayNumber).toBe(10);
+  });
+
   it('runs the mentor and stores the feedback for the date', async () => {
     const api = mock();
     const run = await api.mentor.run({ roadmapId: ROADMAP_ID, date: TODAY });

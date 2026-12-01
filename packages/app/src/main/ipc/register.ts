@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron';
+import type { AppSettings } from '@rm/contracts';
 import { compose, defaultDataDir } from '../composition';
 import { ElectronDialogs } from '../dialogs';
 import { makeRoadmapHandlers } from './roadmap';
@@ -15,7 +16,15 @@ export interface RegisteredIpc {
   dispose(): void;
 }
 
-export function registerIpc(services?: AppServices, dataDir?: string): RegisteredIpc {
+export interface RegisterIpcOptions {
+  onSettingsChange?: (settings: AppSettings) => void;
+}
+
+export function registerIpc(
+  services?: AppServices,
+  dataDir?: string,
+  options: RegisterIpcOptions = {},
+): RegisteredIpc {
   const svc = services ?? compose({ dataDir: dataDir ?? defaultDataDir() });
   const dialogs = new ElectronDialogs();
 
@@ -26,7 +35,12 @@ export function registerIpc(services?: AppServices, dataDir?: string): Registere
   const reports = makeReportHandlers(svc.core, dialogs);
   const mentor = makeMentorHandlers(svc.core, svc.mentor, () => svc.clock.today());
   const { memory, ...mentorFlat } = mentor;
-  const settings = makeSettingsHandlers(svc.core, svc.secretStore, svc.registry);
+  const settings = makeSettingsHandlers(
+    svc.core,
+    svc.secretStore,
+    svc.registry,
+    options.onSettingsChange,
+  );
   const system = makeSystemHandlers(dialogs, () => svc.secretStore.available());
 
   const groups: Record<string, Record<string, (...args: unknown[]) => unknown>> = {

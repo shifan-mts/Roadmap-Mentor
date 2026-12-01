@@ -40,6 +40,7 @@ export function makeSettingsHandlers(
     delete: (n: string) => Promise<void>;
   },
   registry: ProviderRegistry,
+  onSettingsChange?: (settings: AppSettings) => void,
 ) {
   return {
     get: wrapHandler(async () => core.repos.settings.get()),
@@ -60,7 +61,9 @@ export function makeSettingsHandlers(
           ...parsed.data.research,
         } as AppSettings['research'];
       }
-      return core.repos.settings.patch(merged);
+      const next = core.repos.settings.patch(merged);
+      onSettingsChange?.(next);
+      return next;
     }),
     setApiKey: wrapHandler(async (provider: unknown, key: unknown) => {
       const p = validateInput(NonOllamaProviderSchema, provider);
@@ -76,7 +79,9 @@ export function makeSettingsHandlers(
           },
         };
       }
-      await secretStore.set(`apiKey:${p.data}`, k.data);
+      // Providers read keys from `apikey:<id>` (see packages/ai providers), so the
+      // same lower-case name must be used when storing and deleting.
+      await secretStore.set(`apikey:${p.data}`, k.data);
       return { ok: true, data: undefined };
     }),
     clearApiKey: wrapHandler(async (provider: unknown) => {
@@ -88,7 +93,7 @@ export function makeSettingsHandlers(
           error: { code: 'SECRET_STORE_UNAVAILABLE', message: 'OS keyring unavailable.' },
         };
       }
-      await secretStore.delete(`apiKey:${p.data}`);
+      await secretStore.delete(`apikey:${p.data}`);
       return { ok: true, data: undefined };
     }),
     providerStatus: wrapHandler(async () => registry.status()),

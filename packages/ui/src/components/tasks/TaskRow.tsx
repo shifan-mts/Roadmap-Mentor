@@ -1,5 +1,5 @@
 import type { TaskStatus, TaskView, TaskType } from '@rm/contracts';
-import { NotebookPen } from 'lucide-react';
+import { NotebookPen, Trash2 } from 'lucide-react';
 
 import { cn } from '../../lib/cn';
 import { formatDate } from '../../lib/dates';
@@ -28,9 +28,10 @@ interface TaskRowProps {
   showDate?: boolean;
   onStatus: (status: TaskStatus) => void;
   onOpenLog: () => void;
+  onDelete?: () => void;
 }
 
-export function TaskRow({ task, busy, showDate, onStatus, onOpenLog }: TaskRowProps) {
+export function TaskRow({ task, busy, showDate, onStatus, onOpenLog, onDelete }: TaskRowProps) {
   const done = task.status === 'done';
   const skipped = task.status === 'skipped';
 
@@ -83,6 +84,18 @@ export function TaskRow({ task, busy, showDate, onStatus, onOpenLog }: TaskRowPr
           {task.status !== 'pending' ? (
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => onStatus('pending')}>
               Undo
+            </Button>
+          ) : null}
+          {task.origin === 'custom' && onDelete ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={onDelete}
+              aria-label={`Delete ${task.title}`}
+            >
+              <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+              Delete
             </Button>
           ) : null}
         </div>
