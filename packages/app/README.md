@@ -7,7 +7,7 @@ integration, packaging and the end-to-end smoke test.
 
 - The shell wires `@rm/core`, `@rm/ai`, `@rm/research` together through their
   public APIs and exposes them to the renderer over a typed IPC bridge
-  (`window.api: AppApi`).
+  (`window.api: AppApi`). 
 
 ## Test
 
